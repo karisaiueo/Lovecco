@@ -57,6 +57,43 @@ const NAV_ICONS = [
   },
 ];
 
+const dict = {
+  id: {
+    home: "Beranda",
+    collection: "Koleksi",
+    about: "Tentang Kami",
+    contact: "Kontak",
+    profile: "Profil",
+    notifications: "Notifikasi",
+    cart: "Keranjang",
+    search: "Cari",
+    searchPlaceholder: "Cari bunga, buket, atau kesempatan...",
+    closeSearch: "Tutup pencarian",
+    searching: "Mencari produk...",
+    noProducts: "Tidak ada produk ditemukan.",
+    floralFallback: "Aransemen bunga yang indah",
+    btnId: "Bahasa Indonesia",
+    btnEn: "English",
+  },
+  en: {
+    home: "Home",
+    collection: "Collection",
+    about: "About Us",
+    contact: "Contact",
+    profile: "Profile",
+    notifications: "Notifications",
+    cart: "Cart",
+    search: "Search",
+    searchPlaceholder: "Search for flowers, bouquets, or occasions...",
+    closeSearch: "Close search",
+    searching: "Searching products...",
+    noProducts: "No products found.",
+    floralFallback: "Beautiful floral arrangement",
+    btnId: "Indonesian",
+    btnEn: "Bahasa Inggris",
+  },
+};
+
 interface SearchResult {
   id: string;
   name: string;
@@ -76,42 +113,7 @@ export default function Navbar({
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
 
-  const t = {
-    id: {
-      home: "Beranda",
-      collection: "Koleksi",
-      about: "Tentang Kami",
-      contact: "Kontak",
-      profile: "Profil",
-      notifications: "Notifikasi",
-      cart: "Keranjang",
-      search: "Cari",
-      searchPlaceholder: "Cari bunga, buket, atau kesempatan...",
-      closeSearch: "Tutup pencarian",
-      searching: "Mencari produk...",
-      noProducts: "Tidak ada produk ditemukan.",
-      floralFallback: "Aransemen bunga yang indah",
-      btnId: "Bahasa Indonesia",
-      btnEn: "English",
-    },
-    en: {
-      home: "Home",
-      collection: "Collection",
-      about: "About Us",
-      contact: "Contact",
-      profile: "Profile",
-      notifications: "Notifications",
-      cart: "Cart",
-      search: "Search",
-      searchPlaceholder: "Search for flowers, bouquets, or occasions...",
-      closeSearch: "Close search",
-      searching: "Searching products...",
-      noProducts: "No products found.",
-      floralFallback: "Beautiful floral arrangement",
-      btnId: "Indonesian",
-      btnEn: "Bahasa Inggris",
-    },
-  };
+  const t = dict[lang];
 
   useEffect(() => {
     if (!searchQuery.trim()) {
@@ -183,7 +185,7 @@ export default function Navbar({
                   }
                 `}
               >
-                {t[lang][labelKey]}
+                {t[labelKey]}
 
                 {isActive && (
                   <span
@@ -217,7 +219,7 @@ export default function Navbar({
               }
             `}
           >
-            {t[lang].contact}
+            {t.contact}
 
             {activeTab === "contact" && (
               <span
@@ -249,7 +251,7 @@ export default function Navbar({
               hover:text-[#5A121D]
               ${isSearchOpen ? "text-[#5A121D]" : ""}
             `}
-            aria-label={t[lang].search}
+            aria-label={t.search}
           >
             <Search size={18} />
           </button>
@@ -265,7 +267,7 @@ export default function Navbar({
                     <div className="flex items-center border border-[#E8E2D5] rounded-full p-0.5">
                       <button
                         onClick={() => setLang("id")}
-                        title={t[lang].btnId}
+                        title={t.btnId}
                         className={`px-2 py-0.5 rounded-full text-[10px] font-semibold leading-none transition cursor-pointer ${
                           lang === "id"
                             ? "bg-[#5A121D] text-[#FFFBEF]"
@@ -276,7 +278,7 @@ export default function Navbar({
                       </button>
                       <button
                         onClick={() => setLang("en")}
-                        title={t[lang].btnEn}
+                        title={t.btnEn}
                         className={`px-2 py-0.5 rounded-full text-[10px] font-semibold leading-none transition cursor-pointer ${
                           lang === "en"
                             ? "bg-[#5A121D] text-[#FFFBEF]"
@@ -290,7 +292,7 @@ export default function Navbar({
 
                   <button
                     onClick={() => goToTab(tab)}
-                  aria-label={t[lang][ariaLabelKey]}
+                  aria-label={t[ariaLabelKey]}
                   className={`
                     relative
                     py-1
@@ -363,7 +365,7 @@ export default function Navbar({
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t[lang].searchPlaceholder}
+              placeholder={t.searchPlaceholder}
               className="
                 w-full
                 bg-transparent
@@ -383,7 +385,7 @@ export default function Navbar({
                 transition
                 cursor-pointer
               "
-              aria-label={t[lang].closeSearch}
+              aria-label={t.closeSearch}
             >
               <X size={18} />
             </button>
@@ -393,11 +395,11 @@ export default function Navbar({
             <div className="max-w-3xl mx-auto px-4 pb-4">
               {searching ? (
                 <p className="font-poppins text-[11px] text-[#2a2a2a]/60">
-{t[lang].searching}
+{t.searching}
                 </p>
               ) : searchResults.length === 0 ? (
                 <p className="font-poppins text-[11px] text-[#2a2a2a]/60">
-{t[lang].noProducts}
+{t.noProducts}
                 </p>
               ) : (
                 <ul className="max-h-[320px] overflow-y-auto divide-y divide-[#E8E2D5]/60 border border-[#E8E2D5] bg-[#FFFBEF] rounded-lg shadow-sm">
@@ -426,7 +428,7 @@ export default function Navbar({
                           </p>
 
                           <p className="font-poppins text-[10px] text-[#2a2a2a] mt-0.5 line-clamp-1 break-words">
-                            {result.description || t[lang].floralFallback}
+                            {result.description || t.floralFallback}
                           </p>
                         </div>
 

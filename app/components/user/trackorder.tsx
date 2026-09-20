@@ -10,6 +10,8 @@ import {
   Clock3,
 } from "lucide-react";
 
+import { useLang } from "../../lib/lang";
+
 interface TrackOrderProps {
   orderId?: string;
 }
@@ -75,16 +77,126 @@ interface TrackedOrder {
   items: UserOrderItem[];
 }
 
+const dict = {
+  id: {
+    title: "Lacak Pesanan",
+    subtitle: "Pantau perjalanan pesanan bunga Anda hingga sampai di tujuan.",
+    loadingTitle: "Memuat pesanan...",
+    orderIdLabel: "Order ID",
+    statusLabel: "Status",
+    statusPending: "Belum Bayar",
+    statusProcessing: "Dikemas",
+    statusShipped: "Dikirim",
+    statusDelivered: "Selesai",
+    statusCancelled: "Dibatalkan",
+    orderPrefix: "Pesanan",
+    createdOn: "Pesanan dibuat pada",
+    detailTitle: "Detail Pesanan",
+    detailSubtitle: "Rincian produk dan harga yang termasuk dalam pembayaran Anda.",
+    stems: "tangkai",
+    sizeLabel: "Size",
+    colorLabel: "Warna",
+    cardLabel: "Card",
+    quantityLabel: "Jumlah",
+    flowerPriceLabel: "Harga bunga",
+    sizeAddLabel: "Tambahan Size",
+    totalPaidLabel: "Total Dibayar",
+    shippingInfoLabel: "Informasi Pengiriman",
+    trackingTitle: "Perjalanan Pesanan",
+    trackingSubtitle: "Status terbaru dari pesanan Anda.",
+    currentStatusBadge: "STATUS SAAT INI",
+    completedBadge: "SELESAI",
+    recipientInfoLabel: "Informasi Penerima",
+    recipientSubtitle: "Data penerima pesanan",
+    fullNameLabel: "Full Name",
+    phoneLabel: "Phone Number",
+    addressLabel: "Address",
+    cityLabel: "City",
+    postalCodeLabel: "Postal Code",
+    notFoundTitle: "Pesanan tidak ditemukan",
+    notFoundSubtitle: "Order ID pesanan tidak tersedia.",
+    estPending: "Menunggu pembayaran.",
+    estProcessing: "Sedang dipersiapkan oleh florist.",
+    estShipped: "Pesanan sedang dalam perjalanan.",
+    estDelivered: "Pesanan telah sampai.",
+    estCancelled: "Pesanan telah dibatalkan.",
+    estFallback: "Menunggu pembaruan status.",
+    cardYes: "Gunakan Card",
+    cardNo: "Tanpa Card",
+    stepProcessTitle: "Pesanan Dikemas",
+    stepProcessDesc: "Pesanan sedang dipersiapkan oleh florist.",
+    stepShipTitle: "Pesanan Dikirim",
+    stepShipDesc: "Pesanan sedang dalam perjalanan.",
+    stepDeliverTitle: "Pesanan Selesai",
+    stepDeliverDesc: "Pesanan telah sampai di tujuan.",
+  },
+  en: {
+    title: "Track Order",
+    subtitle: "Track the journey of your flower order until it arrives.",
+    loadingTitle: "Loading order...",
+    orderIdLabel: "Order ID",
+    statusLabel: "Status",
+    statusPending: "Pending Payment",
+    statusProcessing: "Processing",
+    statusShipped: "Shipped",
+    statusDelivered: "Delivered",
+    statusCancelled: "Cancelled",
+    orderPrefix: "Order",
+    createdOn: "Order placed on",
+    detailTitle: "Order Details",
+    detailSubtitle: "Breakdown of the products and prices included in your payment.",
+    stems: "stems",
+    sizeLabel: "Size",
+    colorLabel: "Color",
+    cardLabel: "Card",
+    quantityLabel: "Quantity",
+    flowerPriceLabel: "Flower price",
+    sizeAddLabel: "Size Add-on",
+    totalPaidLabel: "Total Paid",
+    shippingInfoLabel: "Shipping Information",
+    trackingTitle: "Order Journey",
+    trackingSubtitle: "Latest status of your order.",
+    currentStatusBadge: "CURRENT STATUS",
+    completedBadge: "COMPLETED",
+    recipientInfoLabel: "Recipient Information",
+    recipientSubtitle: "Recipient order data",
+    fullNameLabel: "Full Name",
+    phoneLabel: "Phone Number",
+    addressLabel: "Address",
+    cityLabel: "City",
+    postalCodeLabel: "Postal Code",
+    notFoundTitle: "Order not found",
+    notFoundSubtitle: "The order ID is not available.",
+    estPending: "Awaiting payment.",
+    estProcessing: "Being prepared by the florist.",
+    estShipped: "Your order is on its way.",
+    estDelivered: "Your order has arrived.",
+    estCancelled: "Your order has been cancelled.",
+    estFallback: "Awaiting a status update.",
+    cardYes: "Use Card",
+    cardNo: "Without Card",
+    stepProcessTitle: "Order Being Packed",
+    stepProcessDesc: "Your order is being prepared by the florist.",
+    stepShipTitle: "Order Shipped",
+    stepShipDesc: "Your order is on its way.",
+    stepDeliverTitle: "Order Delivered",
+    stepDeliverDesc: "Your order has reached its destination.",
+  },
+};
+
 export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
+  const { lang } = useLang();
+  const t = dict[lang];
+
   const [searchedOrder, setSearchedOrder] = useState<OrderData | null>(null);
   const [loading, setLoading] = useState(false);
 
   const STATUS_ESTIMATED: Record<string, string> = {
-    pending: "Menunggu pembayaran.",
-    processing: "Sedang dipersiapkan oleh florist.",
-    shipped: "Pesanan sedang dalam perjalanan.",
-    delivered: "Pesanan telah sampai.",
-    cancelled: "Pesanan telah dibatalkan.",
+    pending: t.estPending,
+    processing: t.estProcessing,
+    shipped: t.estShipped,
+    delivered: t.estDelivered,
+    cancelled: t.estCancelled,
   };
 
   const formatDate = (value: string) => {
@@ -108,16 +220,19 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
     const first = items[0];
 
     return {
-      title: first?.product_name || `Pesanan ${order.order_code}`,
+      title: first?.product_name || `${t.orderPrefix} ${order.order_code}`,
       status: (order.status_label as OrderStatus) || "Belum Bayar",
       date: formatDate(order.created_at),
-      estimated: STATUS_ESTIMATED[order.status] || "Menunggu pembaruan status.",
+      estimated:
+        STATUS_ESTIMATED[order.status] || t.estFallback,
       image: first?.image_url || "",
       quantity: first?.quantity ?? 1,
       size: first?.customization?.size_name || "Standard",
       flower: first?.customization?.flower_name || first?.product_name || "-",
       color: first?.customization?.color_name || "-",
-      card: first?.customization?.card_enabled ? "Gunakan Card" : "Tanpa Card",
+      card: first?.customization?.card_enabled
+        ? t.cardYes
+        : t.cardNo,
       flowerPrice: first?.unit_price ?? 0,
       sizePrice: 0,
       cardPrice: first?.customization?.card_price ?? 0,
@@ -194,20 +309,20 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
 
   const steps = [
     {
-      title: "Pesanan Dikemas",
-      description: "Pesanan sedang dipersiapkan oleh florist.",
+      title: t.stepProcessTitle,
+      description: t.stepProcessDesc,
       icon: Package,
       key: "Dikemas" as const,
     },
     {
-      title: "Pesanan Dikirim",
-      description: "Pesanan sedang dalam perjalanan.",
+      title: t.stepShipTitle,
+      description: t.stepShipDesc,
       icon: Truck,
       key: "Dikirim" as const,
     },
     {
-      title: "Pesanan Selesai",
-      description: "Pesanan telah sampai di tujuan.",
+      title: t.stepDeliverTitle,
+      description: t.stepDeliverDesc,
       icon: CheckCircle2,
       key: "Selesai" as const,
     },
@@ -222,10 +337,10 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
     >
       <div>
         <h4 className="font-cormorant-garamond text-4xl text-[#5A121D] font-normal leading-tight">
-          Lacak Pesanan
+          {t.title}
         </h4>
         <p className="text-xs text-[#2a2a2a] mt-1">
-          Pantau perjalanan pesanan bunga Anda hingga sampai di tujuan.
+          {t.subtitle}
         </p>
       </div>
 
@@ -237,7 +352,7 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
         >
           <Package size={35} className="mx-auto text-[#2a2a2a]/50 mb-3" />
           <p className="text-sm font-medium text-[#5A121D]">
-            Memuat pesanan...
+            {t.loadingTitle}
           </p>
         </motion.div>
       ) : searchedOrder ? (
@@ -252,7 +367,7 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-[#2a2a2a] mb-1">
-                  Order ID
+                  {t.orderIdLabel}
                 </p>
                 <p className="font-poppins text-sm font-semibold text-[#5A121D]">
                   {orderId.toUpperCase()}
@@ -261,18 +376,18 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
 
               <div className="text-left sm:text-right">
                 <p className="text-[10px] uppercase tracking-widest text-[#2a2a2a] mb-1">
-                  Status
+                  {t.statusLabel}
                 </p>
                 <span className="inline-block bg-[#D8B4B4]/60 text-[#5A121D] text-[10px] tracking-wider px-3 py-1 rounded-full font-medium">
                   {searchedOrder.status === "Selesai"
-                    ? "Delivered"
+                    ? t.statusDelivered
                     : searchedOrder.status === "Dikirim"
-                    ? "Shipped"
+                    ? t.statusShipped
                     : searchedOrder.status === "Dikemas"
-                    ? "Processing"
+                    ? t.statusProcessing
                     : searchedOrder.status === "Dibatalkan"
-                    ? "Cancelled"
-                    : "Pending Payment"}
+                    ? t.statusCancelled
+                    : t.statusPending}
                 </span>
               </div>
             </div>
@@ -288,7 +403,7 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
                   {searchedOrder.title}
                 </h5>
                 <p className="text-[11px] text-[#2a2a2a] mt-1">
-                  Pesanan dibuat pada {searchedOrder.date}
+                  {t.createdOn} {searchedOrder.date}
                 </p>
               </div>
             </div>
@@ -298,10 +413,10 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
           <div className="border-t border-[#E8E2D5] p-5 sm:p-6">
             <div className="mb-5">
               <h5 className="font-cormorant-garamond text-2xl font-semibold text-[#5A121D]">
-                Detail Pesanan
+                {t.detailTitle}
               </h5>
               <p className="text-[11px] text-[#2a2a2a] mt-1">
-                Rincian produk dan harga yang termasuk dalam pembayaran Anda.
+                {t.detailSubtitle}
               </p>
             </div>
 
@@ -321,7 +436,7 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
                       {searchedOrder.title}
                     </h6>
                     <p className="text-[11px] text-[#2a2a2a] mt-1">
-                      {searchedOrder.quantity} tangkai · {searchedOrder.flower} · {searchedOrder.color}
+                      {searchedOrder.quantity} {t.stems} · {searchedOrder.flower} · {searchedOrder.color}
                     </p>
                   </div>
                   <p className="text-sm font-semibold text-[#5A121D]">
@@ -331,19 +446,19 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-5 pt-4 border-t border-[#E8E2D5]">
                   <div>
-                    <p className="text-[10px] text-[#2a2a2a]">Size</p>
+                    <p className="text-[10px] text-[#2a2a2a]">{t.sizeLabel}</p>
                     <p className="text-xs font-medium text-[#5A121D] mt-1">{searchedOrder.size}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-[#2a2a2a]">Warna</p>
+                    <p className="text-[10px] text-[#2a2a2a]">{t.colorLabel}</p>
                     <p className="text-xs font-medium text-[#5A121D] mt-1">{searchedOrder.color}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-[#2a2a2a]">Card</p>
+                    <p className="text-[10px] text-[#2a2a2a]">{t.cardLabel}</p>
                     <p className="text-xs font-medium text-[#5A121D] mt-1">{searchedOrder.card}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] text-[#2a2a2a]">Jumlah</p>
+                    <p className="text-[10px] text-[#2a2a2a]">{t.quantityLabel}</p>
                     <p className="text-xs font-medium text-[#5A121D] mt-1">{searchedOrder.quantity}</p>
                   </div>
                 </div>
@@ -352,19 +467,19 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
 
             <div className="mt-6 pt-5 border-t border-[#E8E2D5] max-w-md ml-auto space-y-2">
               <div className="flex justify-between gap-4 text-xs text-[#2a2a2a]">
-                <span>Harga bunga</span>
+                <span>{t.flowerPriceLabel}</span>
                 <span>{formatPrice(searchedOrder.flowerPrice)}</span>
               </div>
               <div className="flex justify-between gap-4 text-xs text-[#2a2a2a]">
-                <span>Tambahan Size {searchedOrder.size}</span>
+                <span>{t.sizeAddLabel} {searchedOrder.size}</span>
                 <span>{formatPrice(searchedOrder.sizePrice)}</span>
               </div>
               <div className="flex justify-between gap-4 text-xs text-[#2a2a2a]">
-                <span>Card</span>
+                <span>{t.cardLabel}</span>
                 <span>{formatPrice(searchedOrder.cardPrice)}</span>
               </div>
               <div className="border-t border-[#E8E2D5] pt-3 mt-3 flex justify-between gap-4">
-                <span className="text-sm font-semibold text-[#5A121D]">Total Dibayar</span>
+                <span className="text-sm font-semibold text-[#5A121D]">{t.totalPaidLabel}</span>
                 <span className="text-base font-semibold text-[#5A121D]">
                   {formatPrice(searchedOrder.finalPrice)}
                 </span>
@@ -379,7 +494,7 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-wider text-[#2a2a2a]">
-                Informasi Pengiriman
+                {t.shippingInfoLabel}
               </p>
               <p className="text-xs font-medium text-[#5A121D] mt-1">
                 {searchedOrder.estimated}
@@ -391,10 +506,10 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
           <div className="border-t border-[#E8E2D5] p-5 sm:p-7">
             <div className="mb-6">
               <h5 className="font-cormorant-garamond text-2xl font-semibold text-[#5A121D]">
-                Perjalanan Pesanan
+                {t.trackingTitle}
               </h5>
               <p className="text-[11px] text-[#2a2a2a] mt-1">
-                Status terbaru dari pesanan Anda.
+                {t.trackingSubtitle}
               </p>
             </div>
 
@@ -439,12 +554,12 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
 
                       {status === "active" && (
                         <span className="inline-block mt-2 bg-[#D8B4B4]/40 text-[#5A121D] text-[9px] px-2.5 py-1 rounded-full tracking-wider">
-                          CURRENT STATUS
+                          {t.currentStatusBadge}
                         </span>
                       )}
                       {status === "done" && (
                         <span className="inline-block mt-2 bg-[#B4D8C2]/60 text-[#1F5434] text-[9px] px-2.5 py-1 rounded-full tracking-wider">
-                          COMPLETED
+                          {t.completedBadge}
                         </span>
                       )}
                     </div>
@@ -464,44 +579,44 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
               <div className="flex-1 min-w-0">
                 <div className="mb-5">
                   <p className="text-[10px] uppercase tracking-wider text-[#2a2a2a]">
-                    Informasi Penerima
+                    {t.recipientInfoLabel}
                   </p>
                   <p className="text-sm font-medium text-[#5A121D] mt-1">
-                    Data penerima pesanan
+                    {t.recipientSubtitle}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
                   <div>
-                    <p className="text-[10px] text-[#2a2a2a]">Full Name</p>
+                    <p className="text-[10px] text-[#2a2a2a]">{t.fullNameLabel}</p>
                     <p className="text-xs font-medium text-[#5A121D] mt-1">
                       {searchedOrder.fullName}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-[10px] text-[#2a2a2a]">Phone Number</p>
+                    <p className="text-[10px] text-[#2a2a2a]">{t.phoneLabel}</p>
                     <p className="text-xs font-medium text-[#5A121D] mt-1">
                       {searchedOrder.phoneNumber}
                     </p>
                   </div>
 
                   <div className="sm:col-span-2">
-                    <p className="text-[10px] text-[#2a2a2a]">Address</p>
+                    <p className="text-[10px] text-[#2a2a2a]">{t.addressLabel}</p>
                     <p className="text-xs font-medium text-[#5A121D] mt-1 leading-relaxed">
                       {searchedOrder.address}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-[10px] text-[#2a2a2a]">City</p>
+                    <p className="text-[10px] text-[#2a2a2a]">{t.cityLabel}</p>
                     <p className="text-xs font-medium text-[#5A121D] mt-1">
                       {searchedOrder.city}
                     </p>
                   </div>
 
                   <div>
-                    <p className="text-[10px] text-[#2a2a2a]">Postal Code</p>
+                    <p className="text-[10px] text-[#2a2a2a]">{t.postalCodeLabel}</p>
                     <p className="text-xs font-medium text-[#5A121D] mt-1">
                       {searchedOrder.postalCode}
                     </p>
@@ -520,10 +635,10 @@ export default function TrackOrder({ orderId = "" }: TrackOrderProps) {
           >
             <Package size={35} className="mx-auto text-[#2a2a2a]/50 mb-3" />
             <p className="text-sm font-medium text-[#5A121D]">
-              Pesanan tidak ditemukan
+              {t.notFoundTitle}
             </p>
             <p className="text-[11px] text-[#2a2a2a] mt-1">
-              Order ID pesanan tidak tersedia.
+              {t.notFoundSubtitle}
             </p>
           </motion.div>
         )

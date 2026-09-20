@@ -11,6 +11,8 @@ import {
   X,
 } from "lucide-react";
 
+import { useLang } from "../../lib/lang";
+
 interface ReviewItem {
   id: string;
   productName: string;
@@ -39,6 +41,59 @@ interface MyReviewsProps {
   searchQuery?: string;
 }
 
+const dict = {
+  id: {
+    loadingTitle: "Memuat ulasan...",
+    loadingSub: "Mengambil data ulasan dari server.",
+    reviewedOn: "Direview pada",
+    ratingLabel: "Rating",
+    yourReviewLabel: "Ulasan Anda",
+    saving: "Menyimpan...",
+    save: "Simpan Ulasan",
+    cancel: "Batal",
+    editOnceHint:
+      "Kamu hanya memiliki satu kesempatan untuk mengedit ulasan ini.",
+    editBtn: "Edit",
+    deleting: "Menghapus...",
+    deleteBtn: "Hapus",
+    replyFrom: "Balasan dari Lovecco",
+    emptyTitle: "Tidak ada ulasan",
+    emptySearch: "Tidak ada ulasan yang sesuai dengan pencarianmu.",
+    emptyNone:
+      "Kamu belum menulis ulasan. Tulis ulasan lewat halaman pesananmu yang sudah selesai!",
+    editFailed: "Gagal mengedit ulasan.",
+    editFailedRetry: "Gagal mengedit ulasan. Silakan coba lagi.",
+    deleteConfirm: "Hapus ulasan ini?",
+    deleteFailed: "Gagal menghapus ulasan.",
+    deleteFailedRetry: "Gagal menghapus ulasan. Silakan coba lagi.",
+  },
+  en: {
+    loadingTitle: "Loading reviews...",
+    loadingSub: "Fetching review data from the server.",
+    reviewedOn: "Reviewed on",
+    ratingLabel: "Rating",
+    yourReviewLabel: "Your Review",
+    saving: "Saving...",
+    save: "Save Review",
+    cancel: "Cancel",
+    editOnceHint:
+      "You only have one chance to edit this review.",
+    editBtn: "Edit",
+    deleting: "Deleting...",
+    deleteBtn: "Delete",
+    replyFrom: "Reply from Lovecco",
+    emptyTitle: "No reviews found",
+    emptySearch: "No reviews match your search.",
+    emptyNone:
+      "You haven't written any reviews yet. Write a review from your completed orders page!",
+    editFailed: "Failed to edit review.",
+    editFailedRetry: "Failed to edit review. Please try again.",
+    deleteConfirm: "Delete this review?",
+    deleteFailed: "Failed to delete review.",
+    deleteFailedRetry: "Failed to delete review. Please try again.",
+  },
+};
+
 function formatDate(value: string) {
   const date = new Date(value.includes("T") ? value : value.replace(" ", "T") + "Z");
   if (isNaN(date.getTime())) return value;
@@ -52,6 +107,9 @@ function formatDate(value: string) {
 export default function MyReviews({
   searchQuery = "",
 }: MyReviewsProps) {
+  const { lang } = useLang();
+  const t = dict[lang];
+
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -138,7 +196,7 @@ export default function MyReviews({
       const result = await res.json().catch(() => null);
 
       if (!res.ok) {
-        alert(result?.message || "Gagal mengedit ulasan.");
+        alert(result?.message || t.editFailed);
         return;
       }
 
@@ -159,14 +217,14 @@ export default function MyReviews({
       setEditingText("");
     } catch (error) {
       console.error("REVIEW_EDIT_ERROR", error);
-      alert("Gagal mengedit ulasan. Silakan coba lagi.");
+      alert(t.editFailedRetry);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    const confirmed = window.confirm("Hapus ulasan ini?");
+    const confirmed = window.confirm(t.deleteConfirm);
 
     if (!confirmed) return;
 
@@ -180,7 +238,7 @@ export default function MyReviews({
       const result = await res.json().catch(() => null);
 
       if (!res.ok) {
-        alert(result?.message || "Gagal menghapus ulasan.");
+        alert(result?.message || t.deleteFailed);
         return;
       }
 
@@ -189,7 +247,7 @@ export default function MyReviews({
       );
     } catch (error) {
       console.error("REVIEW_DELETE_ERROR", error);
-      alert("Gagal menghapus ulasan. Silakan coba lagi.");
+      alert(t.deleteFailedRetry);
     } finally {
       setDeletingId(null);
     }
@@ -205,10 +263,10 @@ export default function MyReviews({
             className="bg-[#F5EFE0]/50 border border-[#E8E2D5] rounded-2xl p-12 text-center"
           >
             <p className="font-cormorant-garamond text-2xl text-[#5A121D]">
-              Memuat ulasan...
+              {t.loadingTitle}
             </p>
             <p className="font-poppins text-xs text-[#6B625E] mt-1">
-              Mengambil data ulasan dari server.
+              {t.loadingSub}
             </p>
           </motion.div>
         ) : filteredReviews.length > 0 ? (
@@ -247,7 +305,7 @@ export default function MyReviews({
                           </h3>
 
                           <p className="font-poppins text-[11px] text-[#6B625E] mt-1">
-                            Reviewed on {review.date}
+                            {t.reviewedOn} {review.date}
                           </p>
                         </div>
 
@@ -282,7 +340,7 @@ export default function MyReviews({
                       {/* EDIT STAR */}
                       <div>
                         <label className="block font-poppins text-[11px] font-medium text-[#5A121D] mb-2">
-                          Rating
+                          {t.ratingLabel}
                         </label>
 
                         <div className="flex items-center gap-1">
@@ -310,7 +368,7 @@ export default function MyReviews({
                       {/* EDIT TEXT */}
                       <div>
                         <label className="block font-poppins text-[11px] font-medium text-[#5A121D] mb-2">
-                          Your Review
+                          {t.yourReviewLabel}
                         </label>
 
                         <textarea
@@ -331,7 +389,7 @@ export default function MyReviews({
                           className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#5A121D] text-[#FFFBEF] font-poppins text-[11px] cursor-pointer hover:bg-[#3d0b13] transition disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                           <Check size={14} />
-                          {saving ? "Menyimpan..." : "Save Review"}
+                          {saving ? t.saving : t.save}
                         </motion.button>
 
                         <motion.button
@@ -342,13 +400,12 @@ export default function MyReviews({
                           className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[#D8B4B4] bg-[#FFFBEF] text-[#5A121D] font-poppins text-[11px] cursor-pointer hover:bg-[#F5EFE0] transition"
                         >
                           <X size={14} />
-                          Cancel
+                          {t.cancel}
                         </motion.button>
                       </div>
 
                       <p className="font-poppins text-[10px] text-[#8A7D76]">
-                        Kamu hanya memiliki satu kesempatan untuk mengedit
-                        ulasan ini.
+                        {t.editOnceHint}
                       </p>
                     </div>
                   )}
@@ -364,7 +421,7 @@ export default function MyReviews({
                           className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[#D8B4B4] bg-[#FFFBEF] text-[#5A121D] font-poppins text-[11px] cursor-pointer hover:bg-[#F5EFE0] transition"
                         >
                           <Pencil size={13} />
-                          Edit
+                          {t.editBtn}
                         </motion.button>
                       )}
 
@@ -376,7 +433,7 @@ export default function MyReviews({
                         className="flex items-center gap-2 px-4 py-2 rounded-xl border border-[#C97C7C]/40 bg-[#FFFBEF] text-[#9A3939] font-poppins text-[11px] cursor-pointer hover:bg-[#F8E5E5] transition disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         <Trash2 size={13} />
-                        {deletingId === review.id ? "Menghapus..." : "Delete"}
+                        {deletingId === review.id ? t.deleting : t.deleteBtn}
                       </motion.button>
                     </div>
                   )}
@@ -395,7 +452,7 @@ export default function MyReviews({
                         />
 
                         <span className="font-poppins text-[11px] font-semibold text-[#5A121D]">
-                          Reply from Lovecco
+                          {t.replyFrom}
                         </span>
                       </div>
 
@@ -415,13 +472,13 @@ export default function MyReviews({
             className="bg-[#F5EFE0]/50 border border-[#E8E2D5] rounded-2xl p-12 text-center"
           >
             <p className="font-cormorant-garamond text-2xl text-[#5A121D]">
-              No reviews found
+              {t.emptyTitle}
             </p>
 
             <p className="font-poppins text-xs text-[#6B625E] mt-1">
               {searchQuery
-                ? "Tidak ada ulasan yang sesuai dengan pencarianmu."
-                : "Kamu belum menulis ulasan. Tulis ulasan lewat halaman pesananmu yang sudah selesai!"}
+                ? t.emptySearch
+                : t.emptyNone}
             </p>
           </motion.div>
         )}

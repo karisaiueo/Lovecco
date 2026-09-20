@@ -8,6 +8,7 @@ import Sidebar from "./sidebar";
 import DashboardContent from "./dashboardcontent";
 import MyOrders from "./myorder";
 import TrackOrder from "./trackorder";
+import { useLang } from "../../lib/lang";
 
 interface ProfileUser {
   id: string;
@@ -25,7 +26,71 @@ interface ProfileProps {
   onUserUpdate?: (user: ProfileUser) => void;
 }
 
+const dict = {
+  id: {
+    photoTooBig: "Ukuran foto maksimal 5 MB.",
+    photoUploadFailed: "Gagal mengunggah foto.",
+    photoUpdated: "Foto profile berhasil diperbarui.",
+    serverError: "Gagal terhubung ke server.",
+    profileUpdateFailed: "Gagal memperbarui profil.",
+    profileUpdated: "Profil berhasil diperbarui.",
+    profileTitle: "Profil",
+    profileDesc: "Perbarui informasi pribadi dan detail akun Anda.",
+    profileAvatarAlt: "Avatar Profil",
+    changePhotoAria: "Ubah foto profile",
+    photoTitle: "Foto Profile",
+    photoDesc:
+      "Upload foto profile Anda. Foto ini akan tersimpan di database dan tampil di Sidebar saat Anda masuk kembali. Maksimal 5 MB.",
+    personalDetailTitle: "Data Pribadi",
+    nameLabel: "Nama",
+    usernameLabel: "Nama Pengguna",
+    phoneLabel: "Nomor Telepon",
+    phonePlaceholder: "08xxxxxxxxxx",
+    emailLabel: "Alamat Email",
+    securityTitle: "Keamanan",
+    securityDesc:
+      "Kosongkan kolom kata sandi jika Anda tidak ingin mengubahnya.",
+    currentPasswordLabel: "Kata Sandi Saat Ini",
+    newPasswordLabel: "Kata Sandi Baru",
+    confirmPasswordLabel: "Konfirmasi Kata Sandi Baru",
+    saveBtn: "Ubah Profil",
+    saving: "Menyimpan...",
+  },
+  en: {
+    photoTooBig: "Photo size must be at most 5 MB.",
+    photoUploadFailed: "Failed to upload photo.",
+    photoUpdated: "Profile photo updated successfully.",
+    serverError: "Unable to connect to the server.",
+    profileUpdateFailed: "Failed to update profile.",
+    profileUpdated: "Profile updated successfully.",
+    profileTitle: "Profile",
+    profileDesc: "Update your personal information and account details.",
+    profileAvatarAlt: "Profile Avatar",
+    changePhotoAria: "Change profile photo",
+    photoTitle: "Profile Photo",
+    photoDesc:
+      "Upload your profile photo. It will be stored in the database and shown in the Sidebar when you log in again. Maximum 5 MB.",
+    personalDetailTitle: "Personal Detail",
+    nameLabel: "Name",
+    usernameLabel: "Username",
+    phoneLabel: "Phone Number",
+    phonePlaceholder: "08xxxxxxxxxx",
+    emailLabel: "Email Address",
+    securityTitle: "Security",
+    securityDesc:
+      "Leave the password fields empty if you don't want to change it.",
+    currentPasswordLabel: "Current Password",
+    newPasswordLabel: "New Password",
+    confirmPasswordLabel: "Confirm New Password",
+    saveBtn: "Change Profile",
+    saving: "Saving...",
+  },
+};
+
 export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) {
+  const { lang } = useLang();
+  const t = dict[lang];
+
   const [activeTab, setActiveTab] = useState<
     "dashboard" | "profile" | "orders" | "trackorder"
   >("dashboard");
@@ -93,7 +158,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
     if (file.size > 5 * 1024 * 1024) {
       setFeedback({
         type: "error",
-        message: "Ukuran foto maksimal 5 MB.",
+        message: t.photoTooBig,
       });
       return;
     }
@@ -116,7 +181,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
       if (!res.ok) {
         setFeedback({
           type: "error",
-          message: data.message || "Gagal mengunggah foto.",
+          message: data.message || t.photoUploadFailed,
         });
         return;
       }
@@ -133,12 +198,12 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
 
       setFeedback({
         type: "success",
-        message: "Foto profile berhasil diperbarui.",
+        message: t.photoUpdated,
       });
     } catch {
       setFeedback({
         type: "error",
-        message: "Gagal terhubung ke server.",
+        message: t.serverError,
       });
     } finally {
       setUploadingPhoto(false);
@@ -171,14 +236,17 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
       if (!res.ok) {
         setFeedback({
           type: "error",
-          message: data.message || "Failed to update profile.",
+          message: data.message || t.profileUpdateFailed,
         });
         return;
       }
 
       const wasChangingPassword = Boolean(newPassword);
 
-      setFeedback({ type: "success", message: "Profile updated successfully." });
+      setFeedback({
+        type: "success",
+        message: t.profileUpdated,
+      });
 
       // Field password cuma dikosongkan kalau memang ada penggantian
       // password yang berhasil. Kalau cuma update nama/email/phone,
@@ -195,7 +263,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
     } catch {
       setFeedback({
         type: "error",
-        message: "Unable to connect to the server.",
+        message: t.serverError,
       });
     } finally {
       setSaving(false);
@@ -235,11 +303,11 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
             {/* HEADER */}
             <div>
               <h4 className="font-cormorant-garamond text-4xl text-[#5A121D] font-normal mb-1">
-                Profile
+                {t.profileTitle}
               </h4>
 
               <p className="text-xs text-[#2a2a2a]">
-                Update your personal information and account details.
+                {t.profileDesc}
               </p>
             </div>
 
@@ -262,7 +330,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
                   {profileImage ? (
                     <img
                       src={profileImage}
-                      alt="Profile Avatar"
+                      alt={t.profileAvatarAlt}
                       className="w-full h-full object-cover"
                     />
                   ) : (
@@ -278,7 +346,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
                   whileTap={{ scale: 0.95 }}
                   onClick={handlePickPhoto}
                   disabled={uploadingPhoto}
-                  aria-label="Ubah foto profile"
+                  aria-label={t.changePhotoAria}
                   className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#5A121D] text-white flex items-center justify-center border-2 border-[#F5EFE0] shadow-sm cursor-pointer disabled:opacity-60"
                 >
                   {uploadingPhoto ? (
@@ -299,13 +367,11 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
 
               <div className="text-center sm:text-left">
                 <h4 className="font-cormorant-garamond text-2xl text-[#5A121D] font-medium mb-1">
-                  Foto Profile
+                  {t.photoTitle}
                 </h4>
 
                 <p className="text-xs text-[#2a2a2a]">
-                  Upload foto profile Anda. Foto ini akan tersimpan di
-                  database dan tampil di Sidebar saat Anda masuk kembali.
-                  Maksimal 5 MB.
+                  {t.photoDesc}
                 </p>
               </div>
             </div>
@@ -313,13 +379,13 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
             {/* PERSONAL DETAIL */}
             <div className="bg-[#F5EFE0]/60 p-6 sm:p-8 rounded-2xl">
               <h4 className="font-cormorant-garamond text-2xl text-[#5A121D] font-medium mb-6">
-                Personal Detail
+                {t.personalDetailTitle}
               </h4>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-xs text-[#5A121D] mb-2 font-poppins font-medium">
-                    Name
+                    {t.nameLabel}
                   </label>
 
                   <div className="border border-[#5A121D]/30 rounded-xl px-5 py-3 bg-[#FFFBEF] focus-within:border-[#5A121D] transition">
@@ -334,7 +400,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
 
                 <div>
                   <label className="block text-xs text-[#5A121D] mb-2 font-poppins font-medium">
-                    Username
+                    {t.usernameLabel}
                   </label>
 
                   <div className="border border-[#5A121D]/30 rounded-xl px-5 py-3 bg-[#FFFBEF] focus-within:border-[#5A121D] transition">
@@ -349,7 +415,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
 
                 <div>
                   <label className="block text-xs text-[#5A121D] mb-2 font-poppins font-medium">
-                    Phone Number
+                    {t.phoneLabel}
                   </label>
 
                   <div className="border border-[#5A121D]/30 rounded-xl px-5 py-3 bg-[#FFFBEF] focus-within:border-[#5A121D] transition">
@@ -357,7 +423,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
                       type="text"
                       value={phone ?? ""}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="08xxxxxxxxxx"
+                      placeholder={t.phonePlaceholder}
                       className="w-full bg-transparent text-sm text-[#5A121D] font-medium outline-none font-poppins"
                     />
                   </div>
@@ -365,7 +431,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
 
                 <div>
                   <label className="block text-xs text-[#5A121D] mb-2 font-poppins font-medium">
-                    Email Address
+                    {t.emailLabel}
                   </label>
 
                   <div className="border border-[#5A121D]/30 rounded-xl px-5 py-3 bg-[#FFFBEF] focus-within:border-[#5A121D] transition">
@@ -383,17 +449,17 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
             {/* SECURITY */}
             <div className="bg-[#F5EFE0]/60 p-6 sm:p-8 rounded-2xl">
               <h4 className="font-cormorant-garamond text-2xl text-[#5A121D] font-medium mb-1">
-                Security
+                {t.securityTitle}
               </h4>
 
               <p className="text-[11px] text-[#2a2a2a]/70 mb-6">
-                Leave the password fields empty if you don&apos;t want to change it.
+                {t.securityDesc}
               </p>
 
               <div className="space-y-4 max-w-xl">
                 <div>
                   <label className="block text-xs text-[#5A121D] mb-2 font-poppins font-medium">
-                    Current Password
+                    {t.currentPasswordLabel}
                   </label>
 
                   <div className="border border-[#5A121D]/30 rounded-xl px-5 py-3 bg-[#FFFBEF] focus-within:border-[#5A121D] transition">
@@ -408,7 +474,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
 
                 <div>
                   <label className="block text-xs text-[#5A121D] mb-2 font-poppins font-medium">
-                    New Password
+                    {t.newPasswordLabel}
                   </label>
 
                   <div className="border border-[#5A121D]/30 rounded-xl px-5 py-3 bg-[#FFFBEF] focus-within:border-[#5A121D] transition">
@@ -423,7 +489,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
 
                 <div>
                   <label className="block text-xs text-[#5A121D] mb-2 font-poppins font-medium">
-                    Confirm New Password
+                    {t.confirmPasswordLabel}
                   </label>
 
                   <div className="border border-[#5A121D]/30 rounded-xl px-5 py-3 bg-[#FFFBEF] focus-within:border-[#5A121D] transition">
@@ -447,7 +513,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
                 disabled={saving}
                 className="px-8 py-3 border border-[#5A121D] rounded-xl text-sm font-poppins text-[#5A121D] hover:bg-[#5A121D] hover:text-white transition cursor-pointer bg-[#FFFBEF] disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {saving ? "Saving..." : "Change Profile"}
+                {saving ? t.saving : t.saveBtn}
               </motion.button>
             </div>
           </motion.main>

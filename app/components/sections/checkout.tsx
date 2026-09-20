@@ -11,6 +11,7 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import Button from "../ui/Button";
+import { useLang } from "../../lib/lang";
 
 // Bentuk item ini sama seperti CartItem (cart.tsx) & BuyNowItem
 // (buynow.tsx) — Checkout tinggal membaca, bukan membuat ulang.
@@ -39,8 +40,115 @@ function isValidCheckoutItem(item: unknown): item is CheckoutItem {
   );
 }
 
+const dict = {
+  id: {
+    checkoutTitle: "Checkout",
+    buyNowSubtitle: "Beli langsung — lengkapi data pengiriman dan pembayaran.",
+    checkoutSubtitle:
+      "Selesaikan pesanan Anda dan biarkan kami menyiapkan sesuatu yang indah untuk Anda.",
+    deliveryTitle: "Informasi Pengiriman",
+    deliverySubtitle: "Ke mana kami harus mengirim bunga Anda?",
+    fullNameLabel: "Nama Lengkap",
+    fullNamePlaceholder: "Nama lengkap Anda",
+    phoneLabel: "Nomor Telepon",
+    addressLabel: "Alamat",
+    addressPlaceholder: "Masukkan alamat pengiriman lengkap Anda...",
+    cityLabel: "Kota",
+    postalLabel: "Kode Pos",
+    paymentTitle: "Metode Pembayaran",
+    paymentSubtitle: "Pilih metode pembayaran yang Anda inginkan.",
+    qrisDesc: "Pindai QR untuk menyelesaikan pembayaran",
+    codTitle: "Bayar di Tempat",
+    codDesc: "Bayar saat pesanan Anda tiba",
+    orderSummaryTitle: "Pesanan Anda",
+    orderSummaryBuyNow: "1 produk — Buy Now",
+    orderSummarySubtitle: "Tinjau bunga pilihan Anda.",
+    qty: "Jumlah:",
+    card: "Kartu",
+    subtotal: "Subtotal",
+    delivery: "Pengiriman",
+    total: "Total",
+    deliveryInfoError: "Lengkapi informasi pengiriman Anda.",
+    placingOrder: "Memproses Pesanan...",
+    placeOrder: "Buat Pesanan",
+    termsNote:
+      "Dengan membuat pesanan, Anda menyetujui syarat dan ketentuan kami.",
+    orderConfirmed: "Pesanan Dikonfirmasi",
+    successPrefix: "Pesanan Anda",
+    successSuffix:
+      "telah dibuat. Karangan bunga indah Anda kini sedang disiapkan dengan penuh perhatian.",
+    orderCodeLabel: "Kode Pesanan",
+    paymentLabel: "Pembayaran",
+    statusLabel: "Status",
+    statusUnpaid: "Belum Bayar",
+    codNote:
+      "Pembayaran dilakukan saat pesanan tiba (Cash on Delivery).",
+    qrisNoteA: "Segera selesaikan pembayaran via QRIS. Nomor order:",
+    backHome: "Kembali ke Beranda",
+    emptyTitle: "Belum ada pesanan untuk di-checkout",
+    emptyDesc:
+      "Pilih bunga dari Collection lewat Add Cart atau Buy Now terlebih dahulu.",
+    browseCollection: "Jelajahi Koleksi",
+    orderFailed: "Gagal membuat pesanan.",
+    connectionError: "Gagal terhubung ke server. Silakan coba lagi.",
+  },
+  en: {
+    checkoutTitle: "Checkout",
+    buyNowSubtitle:
+      "Buy directly — complete your delivery and payment details.",
+    checkoutSubtitle:
+      "Complete your order and let us prepare something beautiful for you.",
+    deliveryTitle: "Delivery Information",
+    deliverySubtitle: "Where should we send your flowers?",
+    fullNameLabel: "Full Name",
+    fullNamePlaceholder: "Your full name",
+    phoneLabel: "Phone Number",
+    addressLabel: "Address",
+    addressPlaceholder: "Enter your complete delivery address...",
+    cityLabel: "City",
+    postalLabel: "Postal Code",
+    paymentTitle: "Payment Method",
+    paymentSubtitle: "Choose your preferred payment method.",
+    qrisDesc: "Scan QR to complete payment",
+    codTitle: "Cash on Delivery",
+    codDesc: "Pay when your order arrives",
+    orderSummaryTitle: "Your Order",
+    orderSummaryBuyNow: "1 product — Buy Now",
+    orderSummarySubtitle: "Review your selected flowers.",
+    qty: "Qty:",
+    card: "Card",
+    subtotal: "Subtotal",
+    delivery: "Delivery",
+    total: "Total",
+    deliveryInfoError: "Please complete your delivery information.",
+    placingOrder: "Placing Order...",
+    placeOrder: "Place Order",
+    termsNote:
+      "By placing your order, you agree to our terms and conditions.",
+    orderConfirmed: "Order Confirmed",
+    successPrefix: "Your order",
+    successSuffix:
+      "has been placed. Your beautiful blooms are now being prepared with care.",
+    orderCodeLabel: "Order Code",
+    paymentLabel: "Payment",
+    statusLabel: "Status",
+    statusUnpaid: "Unpaid",
+    codNote: "Payment is made when the order arrives (Cash on Delivery).",
+    qrisNoteA: "Please complete payment via QRIS soon. Order number:",
+    backHome: "Back to Home",
+    emptyTitle: "No orders to check out yet",
+    emptyDesc:
+      "Choose flowers from the Collection via Add Cart or Buy Now first.",
+    browseCollection: "Browse Collection",
+    orderFailed: "Failed to create the order.",
+    connectionError: "Failed to connect to the server. Please try again.",
+  },
+};
+
 export default function Checkout() {
   const router = useRouter();
+  const { lang } = useLang();
+  const t = dict[lang];
 
   const [mounted, setMounted] = useState(false);
   const [items, setItems] = useState<CheckoutItem[]>([]);
@@ -140,7 +248,7 @@ export default function Checkout() {
       !city.trim() ||
       !postalCode.trim()
     ) {
-      setPlaceError("Please complete your delivery information.");
+      setPlaceError(t.deliveryInfoError);
       return;
     }
 
@@ -177,7 +285,7 @@ export default function Checkout() {
       const data = await res.json();
 
       if (!res.ok) {
-        setPlaceError(data.message || "Gagal membuat pesanan.");
+        setPlaceError(data.message || t.orderFailed);
         return;
       }
 
@@ -196,7 +304,7 @@ export default function Checkout() {
       setOrderCode(data.data?.order_code ?? "");
       setIsSuccess(true);
     } catch {
-      setPlaceError("Gagal terhubung ke server. Silakan coba lagi.");
+      setPlaceError(t.connectionError);
     } finally {
       setPlacing(false);
     }
@@ -225,19 +333,19 @@ export default function Checkout() {
           </div>
 
           <h1 className="font-cormorant-garamond text-3xl text-[#5A121D] mb-2">
-            Order Confirmed
+            {t.orderConfirmed}
           </h1>
 
           <p className="font-poppins text-xs text-[#2a2a2a] leading-relaxed mb-6">
-            Your order{" "}
-            <strong className="text-[#5A121D]">{orderCode}</strong> has been
-            placed. Your beautiful blooms are now being prepared with care.
+            {t.successPrefix}{" "}
+            <strong className="text-[#5A121D]">{orderCode}</strong>{" "}
+            {t.successSuffix}
           </p>
 
           <div className="bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl p-4 mb-6 text-left">
             <div className="flex justify-between items-center mb-2">
               <span className="font-poppins text-[10px] uppercase tracking-widest text-[#2a2a2a]">
-                Order Code
+                {t.orderCodeLabel}
               </span>
 
               <span className="font-poppins text-xs font-semibold text-[#5A121D]">
@@ -247,7 +355,7 @@ export default function Checkout() {
 
             <div className="flex justify-between items-center mb-2">
               <span className="font-poppins text-[10px] uppercase tracking-widest text-[#2a2a2a]">
-                Payment
+                {t.paymentLabel}
               </span>
 
               <span className="font-poppins text-xs font-semibold text-[#5A121D] uppercase">
@@ -257,24 +365,24 @@ export default function Checkout() {
 
             <div className="flex justify-between items-center">
               <span className="font-poppins text-[10px] uppercase tracking-widest text-[#2a2a2a]">
-                Status
+                {t.statusLabel}
               </span>
 
               <span className="font-poppins text-xs font-semibold text-[#B45309]">
-                Belum Bayar
+                {t.statusUnpaid}
               </span>
             </div>
           </div>
 
           {paymentMethod === "cod" && (
             <p className="font-poppins text-[10px] text-[#2a2a2a]/70 mb-4">
-              Pembayaran dilakukan saat pesanan tiba (Cash on Delivery).
+              {t.codNote}
             </p>
           )}
 
           {paymentMethod === "qris" && (
             <p className="font-poppins text-[10px] text-[#2a2a2a]/70 mb-4">
-              Segera selesaikan pembayaran via QRIS. Nomor order: {orderCode}.
+              {t.qrisNoteA} {orderCode}.
             </p>
           )}
 
@@ -284,7 +392,7 @@ export default function Checkout() {
             fullWidth
             onClick={() => router.push("/?tab=home")}
           >
-            Back to Home
+            {t.backHome}
           </Button>
         </div>
       </motion.div>
@@ -307,16 +415,15 @@ export default function Checkout() {
           <ShoppingBag size={40} className="mx-auto text-[#2a2a2a]/40 mb-3" />
 
           <h2 className="font-cormorant-garamond text-2xl text-[#5A121D] mb-2 font-normal">
-            Belum ada pesanan untuk di-checkout
+            {t.emptyTitle}
           </h2>
 
           <p className="font-poppins text-xs text-[#2a2a2a] mb-5">
-            Pilih bunga dari Collection lewat Add Cart atau Buy Now
-            terlebih dahulu.
+            {t.emptyDesc}
           </p>
 
           <Button variant="primary" size="md" fullWidth onClick={goBackToCollection}>
-            Browse Collection
+            {t.browseCollection}
           </Button>
         </div>
       </motion.div>
@@ -339,13 +446,13 @@ export default function Checkout() {
         <div className="mb-8">
 
           <h2 className="font-cormorant-garamond text-3xl sm:text-4xl font-normal text-[#5A121D]">
-            Checkout
+            {t.checkoutTitle}
           </h2>
 
           <p className="font-poppins text-xs text-[#2a2a2a] mt-1">
             {source === "buynow"
-              ? "Beli langsung — lengkapi data pengiriman dan pembayaran."
-              : "Complete your order and let us prepare something beautiful for you."}
+              ? t.buyNowSubtitle
+              : t.checkoutSubtitle}
           </p>
         </div>
 
@@ -365,11 +472,11 @@ export default function Checkout() {
 
                 <div>
                   <h2 className="font-cormorant-garamond text-xl text-[#5A121D]">
-                    Delivery Information
+                    {t.deliveryTitle}
                   </h2>
 
                   <p className="font-poppins text-[10px] text-[#2a2a2a]">
-                    Where should we send your flowers?
+                    {t.deliverySubtitle}
                   </p>
                 </div>
               </div>
@@ -377,21 +484,21 @@ export default function Checkout() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-poppins text-[10px] uppercase tracking-wider text-[#2a2a2a] mb-1.5">
-                    Full Name
+                    {t.fullNameLabel}
                   </label>
 
                   <input
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Your full name"
+                    placeholder={t.fullNamePlaceholder}
                     className="w-full bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#5A121D] placeholder:text-[#2a2a2a]/50 outline-none focus:border-[#5A121D]/50 transition"
                   />
                 </div>
 
                 <div>
                   <label className="block font-poppins text-[10px] uppercase tracking-wider text-[#2a2a2a] mb-1.5">
-                    Phone Number
+                    {t.phoneLabel}
                   </label>
 
                   <input
@@ -405,21 +512,21 @@ export default function Checkout() {
 
                 <div className="sm:col-span-2">
                   <label className="block font-poppins text-[10px] uppercase tracking-wider text-[#2a2a2a] mb-1.5">
-                    Address
+                    {t.addressLabel}
                   </label>
 
                   <textarea
                     rows={3}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Enter your complete delivery address..."
+                    placeholder={t.addressPlaceholder}
                     className="w-full bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#5A121D] placeholder:text-[#2a2a2a]/50 outline-none focus:border-[#5A121D]/50 transition resize-none"
                   />
                 </div>
 
                 <div>
                   <label className="block font-poppins text-[10px] uppercase tracking-wider text-[#2a2a2a] mb-1.5">
-                    City
+                    {t.cityLabel}
                   </label>
 
                   <input
@@ -433,7 +540,7 @@ export default function Checkout() {
 
                 <div>
                   <label className="block font-poppins text-[10px] uppercase tracking-wider text-[#2a2a2a] mb-1.5">
-                    Postal Code
+                    {t.postalLabel}
                   </label>
 
                   <input
@@ -458,11 +565,11 @@ export default function Checkout() {
 
                 <div>
                   <h2 className="font-cormorant-garamond text-xl text-[#5A121D]">
-                    Payment Method
+                    {t.paymentTitle}
                   </h2>
 
                   <p className="font-poppins text-[10px] text-[#2a2a2a]">
-                    Choose your preferred payment method.
+                    {t.paymentSubtitle}
                   </p>
                 </div>
               </div>
@@ -485,7 +592,7 @@ export default function Checkout() {
                       </p>
 
                       <p className="font-poppins text-[10px] text-[#2a2a2a] mt-0.5">
-                        Scan QR to complete payment
+                        {t.qrisDesc}
                       </p>
                     </div>
 
@@ -516,11 +623,11 @@ export default function Checkout() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="font-poppins text-xs font-semibold text-[#5A121D]">
-                        Cash on Delivery
+                        {t.codTitle}
                       </p>
 
                       <p className="font-poppins text-[10px] text-[#2a2a2a] mt-0.5">
-                        Pay when your order arrives
+                        {t.codDesc}
                       </p>
                     </div>
 
@@ -554,13 +661,13 @@ export default function Checkout() {
 
                 <div>
                   <h2 className="font-cormorant-garamond text-xl text-[#5A121D]">
-                    Your Order
+                    {t.orderSummaryTitle}
                   </h2>
 
                   <p className="font-poppins text-[10px] text-[#2a2a2a]">
                     {source === "buynow"
-                      ? "1 produk — Buy Now"
-                      : "Review your selected flowers."}
+                      ? t.orderSummaryBuyNow
+                      : t.orderSummarySubtitle}
                   </p>
                 </div>
               </div>
@@ -591,10 +698,11 @@ export default function Checkout() {
                       </p>
 
                       <p className="font-poppins text-[10px] text-[#2a2a2a] mt-0.5">
-                        Qty: {item.quantity}
+                        {t.qty} {item.quantity}
                         {item.readyForm?.flower && ` · ${item.readyForm.flower}`}
                         {item.readyForm?.color && ` · ${item.readyForm.color}`}
-                        {item.readyForm?.card === "Gunakan Card" && " · Card"}
+                        {item.readyForm?.card === "Gunakan Card" &&
+                          ` · ${t.card}`}
                       </p>
                     </div>
 
@@ -609,7 +717,7 @@ export default function Checkout() {
               <div className="border-t border-[#E8E2D5] pt-4 space-y-2">
                 <div className="flex justify-between">
                   <span className="font-poppins text-xs text-[#2a2a2a]">
-                    Subtotal
+                    {t.subtotal}
                   </span>
 
                   <span className="font-poppins text-xs text-[#5A121D]">
@@ -619,7 +727,7 @@ export default function Checkout() {
 
                 <div className="flex justify-between">
                   <span className="font-poppins text-xs text-[#2a2a2a]">
-                    Delivery
+                    {t.delivery}
                   </span>
 
                   <span className="font-poppins text-xs text-[#5A121D]">
@@ -629,7 +737,7 @@ export default function Checkout() {
 
                 <div className="border-t border-[#E8E2D5] pt-3 mt-3 flex justify-between items-center">
                   <span className="font-poppins text-xs uppercase tracking-widest font-medium text-[#2a2a2a]">
-                    Total
+                    {t.total}
                   </span>
 
                   <span className="font-poppins text-lg font-bold text-[#5A121D]">
@@ -653,13 +761,13 @@ export default function Checkout() {
                   disabled={placing}
                   onClick={handlePlaceOrder}
                 >
-                  {placing ? "Placing Order..." : "Place Order"}
+                  {placing ? t.placingOrder : t.placeOrder}
                   {!placing && <span className="ml-2">→</span>}
                 </Button>
               </div>
 
               <p className="font-poppins text-[9px] text-[#2a2a2a]/70 text-center mt-3 leading-relaxed">
-                By placing your order, you agree to our terms and conditions.
+                {t.termsNote}
               </p>
             </section>
           </div>

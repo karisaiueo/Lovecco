@@ -14,6 +14,8 @@ import {
 
 import { useRouter } from "next/navigation";
 
+import { useLang } from "../../lib/lang";
+
 interface Product {
   id: number;
   name: string;
@@ -105,6 +107,64 @@ const PRODUCTS: Product[] = [
 
 export default function Cart() {
   const router = useRouter();
+  const { lang } = useLang();
+  const dict = {
+    id: {
+      basketTitle: "Keranjang Anda",
+      basketSub: "Pesanan yang sudah kamu pilih dan isi detailnya.",
+      emptyTitle: "Keranjang Anda masih kosong",
+      emptySub: "Pilih bunga dari Collection untuk mulai membuat pesanan.",
+      browseCollection: "Lihat Koleksi",
+      itemsTitle: "Item Anda",
+      itemsSub: "Detail custom yang kamu pilih ikut tersimpan di pesanan.",
+      removeItem: "Hapus item",
+      sizeLabel: "Ukuran",
+      stalks: "tangkai",
+      colorLabel: "Warna",
+      cardLabel: "Kartu",
+      noCard: "Tanpa Kartu",
+      wrapLabel: "Pembungkus",
+      wrapValue: "Termasuk",
+      cardMessageLabel: "Pesan Kartu",
+      notesLabel: "Catatan",
+      decreaseQuantity: "Kurangi jumlah",
+      increaseQuantity: "Tambah jumlah",
+      orderTitle: "Pesanan Anda",
+      orderSub: "Ringkasan keranjang.",
+      qty: "Jml",
+      subtotal: "Subtotal",
+      deliveryNote: "Delivery dan payment akan diisi saat kamu masuk ke Checkout.",
+      checkout: "Checkout",
+    },
+    en: {
+      basketTitle: "Your Basket",
+      basketSub: "Your selected orders and their details.",
+      emptyTitle: "Your basket is currently empty",
+      emptySub: "Pick flowers from the Collection to start your order.",
+      browseCollection: "Browse Collection",
+      itemsTitle: "Your Items",
+      itemsSub: "Your selected custom details are saved in the order.",
+      removeItem: "Remove item",
+      sizeLabel: "Size",
+      stalks: "stalks",
+      colorLabel: "Color",
+      cardLabel: "Card",
+      noCard: "No Card",
+      wrapLabel: "Wrap",
+      wrapValue: "Included",
+      cardMessageLabel: "Card Message",
+      notesLabel: "Notes",
+      decreaseQuantity: "Decrease quantity",
+      increaseQuantity: "Increase quantity",
+      orderTitle: "Your Order",
+      orderSub: "Cart summary.",
+      qty: "Qty",
+      subtotal: "Subtotal",
+      deliveryNote: "Delivery and payment will be filled in when you reach Checkout.",
+      checkout: "Checkout",
+    },
+  };
+  const t = dict[lang];
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [mounted, setMounted] = useState(false);
 
@@ -217,11 +277,11 @@ export default function Cart() {
     >
       <div className="mb-6">
         <h2 className="font-cormorant-garamond text-3xl sm:text-4xl font-normal text-[#5A121D]">
-          Your Basket
+          {t.basketTitle}
         </h2>
 
         <p className="font-poppins text-xs text-[#2a2a2a] mt-1">
-          Pesanan yang sudah kamu pilih dan isi detailnya.
+          {t.basketSub}
         </p>
       </div>
 
@@ -237,11 +297,11 @@ export default function Cart() {
           />
 
           <h2 className="font-cormorant-garamond text-2xl text-[#5A121D] mb-2 font-normal">
-            Your basket is currently empty
+            {t.emptyTitle}
           </h2>
 
           <p className="font-poppins text-xs text-[#2a2a2a] mb-5">
-            Pilih bunga dari Collection untuk mulai membuat pesanan.
+            {t.emptySub}
           </p>
 
           <button
@@ -249,7 +309,7 @@ export default function Cart() {
             onClick={goBackToCollection}
             className="inline-flex items-center justify-center gap-2 rounded-full font-poppins font-semibold uppercase tracking-wider transition cursor-pointer text-xs px-6 py-3 bg-[#5A121D] text-white hover:bg-[#3d0b13] shadow-sm"
           >
-            Browse Collection
+            {t.browseCollection}
             <ArrowRight size={14} />
           </button>
         </motion.div>
@@ -260,12 +320,11 @@ export default function Cart() {
             <div className="bg-[#FFFBEF] border border-[#E8E2D5] rounded-2xl overflow-hidden">
               <div className="px-5 sm:px-6 py-4 border-b border-[#E8E2D5]">
                 <h2 className="font-cormorant-garamond text-2xl text-[#5A121D]">
-                  Your Items
+                  {t.itemsTitle}
                 </h2>
 
                 <p className="font-poppins text-[10px] text-[#2a2a2a] mt-0.5">
-                  Detail custom yang kamu pilih ikut tersimpan di
-                  pesanan.
+                  {t.itemsSub}
                 </p>
               </div>
 
@@ -317,7 +376,7 @@ export default function Cart() {
                                 removeItem(item.cartId)
                               }
                               className="text-[#2a2a2a]/60 hover:text-[#7A1D1D] transition cursor-pointer"
-                              aria-label="Remove item"
+                              aria-label={t.removeItem}
                             >
                               <X size={17} />
                             </button>
@@ -326,29 +385,29 @@ export default function Cart() {
                           {/* PRODUCT OPTIONS */}
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
                             <div className="bg-[#F5EFE0]/60 rounded-xl p-3">
-                              <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">Size</p>
-                              <p className="font-poppins text-[10px] text-[#5A121D]">{item.readyForm?.size || `${item.quantity} tangkai`}</p>
+                              <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">{t.sizeLabel}</p>
+                              <p className="font-poppins text-[10px] text-[#5A121D]">{item.readyForm?.size || `${item.quantity} ${t.stalks}`}</p>
                             </div>
                             <div className="bg-[#F5EFE0]/60 rounded-xl p-3">
-                              <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">Color</p>
+                              <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">{t.colorLabel}</p>
                               <p className="font-poppins text-[10px] text-[#5A121D]">{item.readyForm?.color || "-"}</p>
                             </div>
                             <div className="bg-[#F5EFE0]/60 rounded-xl p-3">
-                              <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">Card</p>
-                              <p className="font-poppins text-[10px] text-[#5A121D]">{item.readyForm?.card || "Tanpa Card"}</p>
+                              <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">{t.cardLabel}</p>
+                              <p className="font-poppins text-[10px] text-[#5A121D]">{item.readyForm?.card || t.noCard}</p>
                             </div>
                           </div>
 
                           <div className="bg-[#F5EFE0]/60 rounded-xl p-3 mt-3">
-                            <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">Wrap</p>
-                            <p className="font-poppins text-[10px] text-[#5A121D] leading-relaxed">{item.readyForm?.wrapping || "Included"}</p>
+                            <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">{t.wrapLabel}</p>
+                            <p className="font-poppins text-[10px] text-[#5A121D] leading-relaxed">{item.readyForm?.wrapping || t.wrapValue}</p>
                           </div>
 
                           {/* CARD MESSAGE */}
                           {item.cardMessage && (
                             <div className="bg-[#F5EFE0]/60 rounded-xl p-3 mt-3">
                               <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">
-                                Card Message
+                                {t.cardMessageLabel}
                               </p>
 
                               <p className="font-poppins text-[10px] text-[#5A121D] leading-relaxed whitespace-pre-line break-words">
@@ -361,7 +420,7 @@ export default function Cart() {
                           {item.notes && (
                             <div className="bg-[#F5EFE0]/60 rounded-xl p-3 mt-3">
                               <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">
-                                Notes
+                                {t.notesLabel}
                               </p>
 
                               <p className="font-poppins text-[10px] text-[#5A121D] leading-relaxed whitespace-pre-line break-words">
@@ -382,7 +441,7 @@ export default function Cart() {
                                   )
                                 }
                                 className="p-2 hover:bg-[#5A121D]/10 text-[#5A121D] transition cursor-pointer"
-                                aria-label="Decrease quantity"
+                                aria-label={t.decreaseQuantity}
                               >
                                 <Minus size={12} />
                               </button>
@@ -400,7 +459,7 @@ export default function Cart() {
                                   )
                                 }
                                 className="p-2 hover:bg-[#5A121D]/10 text-[#5A121D] transition cursor-pointer"
-                                aria-label="Increase quantity"
+                                aria-label={t.increaseQuantity}
                               >
                                 <Plus size={12} />
                               </button>
@@ -429,11 +488,11 @@ export default function Cart() {
 
                 <div>
                   <h2 className="font-cormorant-garamond text-2xl text-[#5A121D]">
-                    Your Order
+                    {t.orderTitle}
                   </h2>
 
                   <p className="font-poppins text-[10px] text-[#2a2a2a]">
-                    Ringkasan keranjang.
+                    {t.orderSub}
                   </p>
                 </div>
               </div>
@@ -460,7 +519,7 @@ export default function Cart() {
                       </p>
 
                       <p className="font-poppins text-[9px] text-[#2a2a2a]">
-                        Qty {item.quantity}
+                        {t.qty} {item.quantity}
                       </p>
                     </div>
 
@@ -474,7 +533,7 @@ export default function Cart() {
               <div className="border-t border-[#E8E2D5] pt-4">
                 <div className="flex items-center justify-between">
                   <span className="font-poppins text-xs text-[#2a2a2a]">
-                    Subtotal
+                    {t.subtotal}
                   </span>
 
                   <span className="font-poppins text-base font-semibold text-[#5A121D]">
@@ -483,8 +542,7 @@ export default function Cart() {
                 </div>
 
                 <p className="font-poppins text-[9px] text-[#2a2a2a]/70 mt-2 leading-relaxed">
-                  Delivery dan payment akan diisi saat kamu masuk
-                  ke Checkout.
+                  {t.deliveryNote}
                 </p>
               </div>
 
@@ -493,7 +551,7 @@ export default function Cart() {
                 onClick={goCheckout}
                 className="w-full mt-5 inline-flex items-center justify-center gap-2 rounded-full font-poppins font-semibold uppercase tracking-wider transition cursor-pointer text-xs px-6 py-3 bg-[#5A121D] text-white hover:bg-[#3d0b13] shadow-sm"
               >
-                Checkout
+                Checkout {t.checkout}
                 <ArrowRight size={14} />
               </button>
             </div>

@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Wallet, Package, Truck, Star, ArrowRight } from "lucide-react";
 
+import { useLang } from "../../lib/lang";
+
 interface DashboardContentProps {
   onNavigateToHistory?: () => void;
 }
@@ -24,16 +26,51 @@ interface UserOrder {
   item_count: number;
 }
 
-const STATUS_COUNT_MAP: Record<string, string> = {
-  "Belum Bayar": "pending",
-  Dikemas: "processing",
-  Dikirim: "shipped",
-  Penilaian: "delivered",
+const dict = {
+  id: {
+    statusPending: "Belum Bayar",
+    statusProcessing: "Dikemas",
+    statusShipped: "Dikirim",
+    statusDelivered: "Penilaian",
+    welcomeTitle: "Halo, Selamat Datang",
+    welcomeDesc:
+      "Siap mencerahkan hari seseorang dengan buket bunga segar dan artisan kami?",
+    bouquetAlt: "Buket Artisan",
+    recentOrdersTitle: "Pesanan Terbaru",
+    viewAll: "Lihat Semua",
+    emptyOrders: "Belum ada pesanan. Yuk mulai berbelanja!",
+    orderPrefix: "Pesanan",
+    itemsSingle: "item",
+    itemsPlural: "item",
+    deliveredBadge: "SELESAI",
+    processingBadge: "DIPROSES",
+  },
+  en: {
+    statusPending: "Pending Payment",
+    statusProcessing: "Processing",
+    statusShipped: "Shipped",
+    statusDelivered: "Review",
+    welcomeTitle: "Hello, Welcome",
+    welcomeDesc:
+      "Ready to brighten someone's day with our fresh, artisanal bouquets?",
+    bouquetAlt: "Artisanal Bouquet",
+    recentOrdersTitle: "Recent Orders",
+    viewAll: "View All",
+    emptyOrders: "No orders yet. Let's start shopping!",
+    orderPrefix: "Order",
+    itemsSingle: "item",
+    itemsPlural: "items",
+    deliveredBadge: "DELIVERED",
+    processingBadge: "PROCESSING",
+  },
 };
 
 export default function DashboardContent({
   onNavigateToHistory,
 }: DashboardContentProps) {
+  const { lang } = useLang();
+  const t = dict[lang];
+
   const [loading, setLoading] = useState(true);
   const [orders, setOrders] = useState<UserOrder[]>([]);
 
@@ -51,15 +88,13 @@ export default function DashboardContent({
   }, []);
 
   const statusCards = [
-    { title: "Belum Bayar", icon: Wallet },
-    { title: "Dikemas", icon: Package },
-    { title: "Dikirim", icon: Truck },
-    { title: "Penilaian", icon: Star },
+    { key: "pending", title: t.statusPending, icon: Wallet },
+    { key: "processing", title: t.statusProcessing, icon: Package },
+    { key: "shipped", title: t.statusShipped, icon: Truck },
+    { key: "delivered", title: t.statusDelivered, icon: Star },
   ].map((card) => ({
     ...card,
-    count: orders.filter(
-      (order) => order.status === STATUS_COUNT_MAP[card.title]
-    ).length,
+    count: orders.filter((order) => order.status === card.key).length,
   }));
 
   const formatIDR = (value: number) =>
@@ -85,8 +120,8 @@ export default function DashboardContent({
 
   const recentOrders = orders.slice(0, 3).map((order) => ({
     id: order.order_code,
-    title: order.items[0]?.product_name || `Pesanan ${order.order_code}`,
-    items: `${order.item_count} item${order.item_count > 1 ? "s" : ""}`,
+    title: order.items[0]?.product_name || `${t.orderPrefix} ${order.order_code}`,
+    items: `${order.item_count} ${order.item_count > 1 ? t.itemsPlural : t.itemsSingle}`,
     status: order.status === "delivered" ? "DELIVERED" : "PROCESSING",
     date: formatDate(order.created_at),
     price: formatIDR(order.total),
@@ -110,10 +145,10 @@ export default function DashboardContent({
       >
         <div className="z-10 max-w-lg space-y-2 text-left">
           <h4 className="font-cormorant-garamond text-3xl sm:text-4xl text-[#5A121D] font-bold">
-            Halo, Selamat Datang
+            {t.welcomeTitle}
           </h4>
           <p className="text-[12px] text-[#2a2a2a] leading-relaxed">
-            Ready to brighten someone&apos;s day with our fresh, artisanal bouquets?
+            {t.welcomeDesc}
           </p>
         </div>
 
@@ -125,7 +160,7 @@ export default function DashboardContent({
           >
             <img
               src="https://images.unsplash.com/photo-1518895949257-7621c3c786d7?auto=format&fit=crop&q=80&w=400"
-              alt="Artisanal Bouquet"
+              alt={t.bouquetAlt}
               className="w-full h-full object-cover"
             />
           </motion.div>
@@ -139,7 +174,7 @@ export default function DashboardContent({
 
           return (
             <div
-              key={card.title}
+              key={card.key}
               className="bg-[#F5EFE0]/60 border border-[#E8E2D5] rounded-2xl p-5 shadow-xs flex items-center"
             >
               <div className="flex items-center gap-4">
@@ -168,20 +203,20 @@ export default function DashboardContent({
       <div className="space-y-3 pt-2">
         <div className="flex items-center justify-between">
           <h4 className="font-cormorant-garamond text-2xl text-[#5A121D] font-semibold">
-            Pesanan Terbaru
+            {t.recentOrdersTitle}
           </h4>
           <button
             onClick={onNavigateToHistory}
             className="text-[12px] font-medium text-[#5A121D] hover:underline flex items-center gap-1 cursor-pointer"
           >
-            View All <ArrowRight size={12} />
+            {t.viewAll} <ArrowRight size={12} />
           </button>
         </div>
 
         <div className="space-y-3">
           {!loading && recentOrders.length === 0 && (
             <div className="bg-[#F5EFE0]/60 p-6 rounded-2xl border border-[#E8E2D5]/40 text-center text-xs text-[#2a2a2a]">
-              Belum ada pesanan. Yuk mulai berbelanja!
+              {t.emptyOrders}
             </div>
           )}
 
@@ -209,11 +244,11 @@ export default function DashboardContent({
                   <div className="flex items-center gap-2 pt-0.5">
                     {order.status === "DELIVERED" ? (
                       <span className="bg-[#B4D8C2]/60 text-[#1F5434] text-[9px] font-bold px-2 py-0.5 rounded-md tracking-wider">
-                        DELIVERED
+                        {t.deliveredBadge}
                       </span>
                     ) : (
                       <span className="bg-[#E4C89A]/60 text-[#694713] text-[9px] font-bold px-2 py-0.5 rounded-md tracking-wider">
-                        PROCESSING
+                        {t.processingBadge}
                       </span>
                     )}
                     <span className="text-[10px] text-[#2a2a2a]">
