@@ -1,26 +1,110 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@theme {
+  --font-cormorant-sc: var(--font-cormorant-sc), serif;
+  --font-cormorant-garamond: var(--font-cormorant-garamond), serif;
+  --font-poppins: var(--font-poppins), sans-serif;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* Warna Kustom */
+  --color-cream: #FFFDF6;
+  --color-maroon: #4a0e17;
+  --color-maroon-light: #5a121d;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-poppins);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-cormorant-garamond);
+  margin: 0;
+}
+
+h1 {
+  font-size: 3.5rem;
+}
+h2 {
+  font-size: 2rem;
+}
+h3 {
+  font-size: 0.9375rem;
+}
+h4 {
+  font-size: 1.5rem;
+}
+h5 {
+  font-size: 1.2rem;
+}
+h6 {
+  font-size: 0.75rem;
+}
+
+p {
+  font-family: var(--font-poppins);
+  font-size: 0.75rem;
+  color: inherit;
+}
+
+.font-numeric {
+  font-family: var(--font-poppins);
+}
+
+.text-on-dark {
+  color: var(--color-cream);
+}
+
+.text-on-light {
+  color: #2a2a2a;
+}
+
+/* =========================
+   ABOUT US
+========================= */
+
+.about-page {
+  background: #fffbef;
+  color: #2a2a2a;
+  font-family: var(--font-poppins), sans-serif;
+}
+
+.about-page .about-heading {
+  font-family: var(--font-cormorant-garamond), serif;
+  color: #5a121d;
+  font-weight: 400;
+}
+
+.about-page .about-paragraph {
+  font-family: var(--font-poppins), sans-serif;
+  color: #2a2a2a;
+  font-size: 0.75rem;
+  line-height: 1.8;
+  text-align: justify;
+}
+
+/* Semua teks yang berada di container merah */
+.about-page .about-red-container {
+  background: #5a121d;
+}
+
+.about-page .about-red-container .about-red-heading {
+  color: #fffbef;
+}
+
+.about-page .about-red-container .about-red-text {
+  color: #eae1d0;
+}
+
+.about-page .about-red-container .about-red-quote {
+  color: #fffbef;
+}
+
+.about-page .about-red-container .about-red-icon {
+  color: #eae1d0;
 }

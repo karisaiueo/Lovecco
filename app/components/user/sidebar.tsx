@@ -1,0 +1,137 @@
+"use client";
+
+import React from "react";
+import { motion } from "framer-motion";
+import { LogOut } from "lucide-react";
+
+interface SidebarUser {
+  id: string;
+  name: string;
+  username?: string | null;
+  email: string;
+  profile_image?: string | null;
+  role: "customer" | "admin";
+}
+
+interface SidebarProps {
+  user?: SidebarUser;
+  activeTab: "dashboard" | "profile" | "orders" | "trackorder";
+  setActiveTab: (
+    tab: "dashboard" | "profile" | "orders" | "trackorder"
+  ) => void;
+  onLogout?: () => void;
+}
+
+export default function Sidebar({
+  user,
+  activeTab,
+  setActiveTab,
+  onLogout,
+}: SidebarProps) {
+  const menuItems = [
+    { id: "dashboard", label: "Dashboard" },
+    { id: "profile", label: "Profile" },
+    { id: "orders", label: "My Orders" },
+  ];
+
+  const initials = (user?.name || "U")
+    .split(" ")
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return (
+    <motion.aside
+      initial={{ opacity: 0, x: -20 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.4, ease: "easeOut" }}
+      className="w-full md:w-64 flex-shrink-0 bg-[#F5EFE0]/60 p-6 rounded-2xl flex flex-col justify-between h-full overflow-y-auto font-poppins"
+    >
+      <div>
+        {/* USER INFO */}
+        <div className="flex flex-col items-center text-center mb-8">
+          <div className="w-24 h-24 mb-4 relative">
+            <div className="w-24 h-24 rounded-full overflow-hidden border-2 border-[#5A121D]/20 bg-[#D8B4B4]/40">
+              {user?.profile_image ? (
+                <img
+                  src={user.profile_image}
+                  alt="Profile Avatar"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-[#5A121D] font-semibold text-2xl">
+                  {initials}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <span className="text-[12px] tracking-wide text-[#2a2a2a]">
+            @{user?.username || "user"}
+          </span>
+
+          <h4 className="font-cormorant-garamond text-[24px] text-[#5A121D] leading-tight mt-0.5">
+            {user?.name || "User"}
+          </h4>
+        </div>
+
+        {/* NAVIGATION */}
+        <nav className="space-y-1.5">
+          {menuItems.map((item) => {
+            const isActive = activeTab === item.id;
+
+            return (
+              <button
+                key={item.id}
+                onClick={() =>
+                  setActiveTab(
+                    item.id as
+                      | "dashboard"
+                      | "profile"
+                      | "orders"
+                      | "trackorder"
+                  )
+                }
+                className={`relative w-full text-left px-4 py-2.5 rounded-lg text-[12px] tracking-wide transition-colors duration-200 cursor-pointer z-10 ${
+                  isActive
+                    ? "font-semibold text-[#5A121D]"
+                    : "text-[#2a2a2a] hover:text-[#5A121D]"
+                }`}
+              >
+                {isActive && (
+                  <motion.div
+                    layoutId="sidebarActiveBackground"
+                    className="absolute inset-0 bg-[#D8B4B4] rounded-lg -z-10"
+                    transition={{
+                      type: "spring",
+                      stiffness: 380,
+                      damping: 30,
+                    }}
+                  />
+                )}
+
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      {/* LOG OUT */}
+      <motion.button
+        whileHover={{
+          x: 3,
+          backgroundColor: "rgba(90, 18, 29, 0.08)",
+        }}
+        whileTap={{ scale: 0.98 }}
+        onClick={onLogout}
+        className="w-full flex items-center gap-3 px-4 py-2.5 rounded-lg text-[12px] font-medium tracking-wide text-[#5A121D] bg-[#D8B4B4]/30 border border-[#5A121D]/15 transition cursor-pointer mt-auto pt-4 shadow-sm"
+      >
+        <LogOut size={16} className="text-[#5A121D]" />
+        <span>Log Out</span>
+      </motion.button>
+    </motion.aside>
+  );
+}
