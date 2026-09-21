@@ -37,16 +37,21 @@ interface ProductSize {
   name: string;
   quantity: number;
   price: number;
+  stock?: number;
   sort_order?: number;
 }
 
 interface Product {
   id: string;
+  product_number: number;
   name: string;
-  price: number;
+  short_description: string | null;
   description: string | null;
   image_url: string | null;
+  price: number;
   stock: number;
+  rating: number;
+  rating_count: number;
   is_active: boolean;
   category_id: string | null;
   category_name: string | null;
@@ -68,11 +73,18 @@ interface ProductOrder {
 }
 
 interface Review {
-  name: string;
-  product: string;
+  id: string;
+  user_name: string;
+  user_image: string | null;
   rating: number;
-  comment: string;
-  image: string;
+  title: string | null;
+  comment: string | null;
+  created_at: string;
+  size: string | null;
+  flower: string | null;
+  color: string | null;
+  card: string | null;
+  photos: string[];
 }
 
 // =========================================================
@@ -85,36 +97,6 @@ const FALLBACK_IMAGE =
 // =========================================================
 // REVIEWS
 // =========================================================
-
-const REVIEWS: Review[] = [
-  {
-    name: "Eleanor V.",
-    product: "Red Roses",
-    rating: 5,
-    comment:
-      "Absolutely stunning. The roses arrived in pristine condition and opened beautifully over the next few days.",
-    image:
-      "https://i.pinimg.com/736x/4b/ae/27/4bae27ceae3d189d6dc78b00647d99c3.jpg",
-  },
-  {
-    name: "James C.",
-    product: "Pink Lily",
-    rating: 4,
-    comment:
-      "Great service and beautiful presentation. The packaging felt very premium and the flowers looked beautiful.",
-    image:
-      "https://i.pinimg.com/736x/59/33/96/593396a0a36e7370d6b4b74f3001ef76.jpg",
-  },
-  {
-    name: "Sophie T.",
-    product: "Soft Romance",
-    rating: 5,
-    comment:
-      "I ordered this as a gift and it did not disappoint. The arrangement looked beautiful and felt very special.",
-    image:
-      "https://i.pinimg.com/736x/b2/61/94/b26194bb5ca2b005a49f3fe2c150e0f1.jpg",
-  },
-];
 
 const dict = {
   id: {
@@ -148,6 +130,9 @@ const dict = {
     nextProducts: "Produk berikutnya",
     viewProduct: "Lihat Produk",
     relDescFallback: "Aransemen bunga yang indah.",
+    outOfStock: "Stok habis",
+    inStock: "{n} stok tersedia",
+    chooseFrom: "Stok tidak tersedia untuk ukuran ini. Silakan pilih ukuran lain.",
   },
   en: {
     catCollection: "Collection",
@@ -180,21 +165,67 @@ const dict = {
     nextProducts: "Next products",
     viewProduct: "View Product",
     relDescFallback: "Beautiful floral arrangement.",
+    outOfStock: "Out of stock",
+    inStock: "{n} in stock",
+    chooseFrom: "This size is out of stock. Please choose another size.",
   },
 };
 
-const REVIEW_COMMENTS: Record<"id" | "en", string[]> = {
-  id: [
-    "Sangat menakjubkan. Mawar tiba dalam kondisi sempurna dan mekar dengan indah selama beberapa hari berikutnya.",
-    "Pelayanan hebat dan presentasi yang indah. Kemasannya terasa sangat premium dan bunganya tampak cantik.",
-    "Saya memesan ini sebagai hadiah dan hasilnya tidak mengecewakan. Aransemennya terlihat indah dan terasa sangat istimewa.",
-  ],
-  en: [
-    "Absolutely stunning. The roses arrived in pristine condition and opened beautifully over the next few days.",
-    "Great service and beautiful presentation. The packaging felt very premium and the flowers looked beautiful.",
-    "I ordered this as a gift and it did not disappoint. The arrangement looked beautiful and felt very special.",
-  ],
-};
+// =========================================================
+// FORMAT REVIEW DATE
+// =========================================================
+
+function formatReviewDate(
+  value: string,
+  lang: "id" | "en"
+) {
+  const date = new Date(value);
+
+  if (isNaN(date.getTime())) {
+    return "";
+  }
+
+  return new Intl.DateTimeFormat(
+    lang === "id" ? "id-ID" : "en-US",
+    {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }
+  ).format(date);
+}
+
+// =========================================================
+// RATING DISTRIBUTION
+// =========================================================
+
+function getRatingDistribution(
+  reviews: Review[]
+) {
+  const distribution = [0, 0, 0, 0, 0];
+
+  reviews.forEach((review) => {
+    const star = Math.round(
+      Number(review.rating) || 0
+    );
+
+    if (star >= 1 && star <= 5) {
+      distribution[star - 1] += 1;
+    }
+  });
+
+  const totalCount =
+    reviews.length || 1;
+
+  return distribution
+    .map((count, index) => ({
+      star: 5 - index,
+      percent: Math.round(
+        (count / totalCount) * 100
+      ),
+    }))
+    .reverse();
+}
 
 // =========================================================
 // REVIEW STARS
@@ -322,6 +353,22 @@ function ProductOptions({
   const currentSize =
     sizes[selectedSize] ?? sizes[0];
 
+  const isOutOfStock =
+    Number(
+      currentSize?.stock ?? 0
+    ) <= 0;
+
+  const totalStock = useMemo(
+    () =>
+      sizes.reduce(
+        (sum, size) =>
+          sum +
+          (Number(size.stock) || 0),
+        0
+      ),
+    [sizes]
+  );
+
   // -------------------------------------------------------
   // CARD
   // -------------------------------------------------------
@@ -351,6 +398,12 @@ function ProductOptions({
         return null;
       }
 
+      if (isOutOfStock) {
+        alert(t.chooseFrom);
+
+        return null;
+      }
+
       return {
         cartId: `${product.id}-${Date.now()}`,
 
@@ -360,6 +413,7 @@ function ProductOptions({
 
         category:
           product.category_name ??
+          product.short_description ??
           product.description ??
           "",
 
@@ -429,9 +483,13 @@ function ProductOptions({
 
       <div className="lg:col-span-7 flex flex-col">
 
-        {/* CATEGORY */}
+        {/* CATEGORY + ID */}
 
         <span className="inline-block font-poppins text-[10px] uppercase tracking-[0.2em] text-[#2a2a2a] mb-2">
+          {String(
+            product.product_number || 0
+          ).padStart(2, "0")}{" "}
+          ·{" "}
           {product.category_name
             ? `${product.category_name} ${t.catCollection}`
             : t.bouquetsCollection}
@@ -443,9 +501,9 @@ function ProductOptions({
           {product.name}
         </h1>
 
-        {/* PRICE + RATING */}
+        {/* PRICE + RATING + AVAILABILITY */}
 
-        <div className="flex items-center gap-3 mt-3">
+        <div className="flex flex-wrap items-center gap-3 mt-3">
           <span className="font-numeric text-lg font-semibold text-[#5A121D]">
             {formatRupiah(totalPrice)}
           </span>
@@ -455,7 +513,25 @@ function ProductOptions({
               size={13}
               className="fill-[#C28E62] text-[#C28E62]"
             />
-            4.8 / 5
+            {(Number(
+              product.rating
+            ) || 0).toFixed(1)}{" "}
+            / 5
+          </span>
+
+          <span
+            className={`inline-flex items-center gap-1.5 font-poppins text-[10px] px-2.5 py-1 rounded-full border ${
+              totalStock > 0
+                ? "text-[#3E7B4A] border-[#3E7B4A]/30 bg-[#3E7B4A]/5"
+                : "text-[#B3565F] border-[#B3565F]/30 bg-[#B3565F]/5"
+            }`}
+          >
+            {totalStock > 0
+              ? t.inStock.replace(
+                  "{n}",
+                  String(totalStock)
+                )
+              : t.outOfStock}
           </span>
         </div>
 
@@ -482,39 +558,69 @@ function ProductOptions({
 
           <div className="grid grid-cols-3 gap-2">
             {sizes.map(
-              (size, index) => (
-                <button
-                  key={
-                    size.id ??
-                    `${size.name}-${index}`
-                  }
-                  type="button"
-                  onClick={() =>
-                    setSelectedSize(index)
-                  }
-                  className={`rounded-xl border p-3 text-left transition cursor-pointer ${
-                    selectedSize === index
-                      ? "border-[#5A121D] bg-[#F5EFE0]/60"
-                      : "border-[#E8E2D5] bg-[#FFFBEF] hover:border-[#5A121D]/40"
-                  }`}
-                >
-                  <span className="block font-poppins text-[11px] font-semibold text-[#5A121D]">
-                    {size.name}
-                  </span>
+              (size, index) => {
+                const sizeOutOfStock =
+                  Number(size.stock) <=
+                  0;
 
-                  <span className="block font-poppins text-[9px] text-[#2a2a2a] mt-1">
-                    {size.quantity} {t.stems}
-                  </span>
+                return (
+                  <button
+                    key={
+                      size.id ??
+                      `${size.name}-${index}`
+                    }
+                    type="button"
+                    disabled={sizeOutOfStock}
+                    onClick={() =>
+                      setSelectedSize(index)
+                    }
+                    className={`rounded-xl border p-3 text-left transition cursor-pointer disabled:cursor-not-allowed ${
+                      selectedSize === index
+                        ? "border-[#5A121D] bg-[#F5EFE0]/60"
+                        : sizeOutOfStock
+                          ? "border-[#E8E2D5] bg-[#F5F2E8] opacity-50"
+                          : "border-[#E8E2D5] bg-[#FFFBEF] hover:border-[#5A121D]/40"
+                    }`}
+                  >
+                    <span className="flex items-center justify-between gap-1">
+                      <span className="block font-poppins text-[11px] font-semibold text-[#5A121D]">
+                        {size.name}
+                      </span>
 
-                  <span className="block font-poppins text-[9px] text-[#5A121D] mt-1">
-                    {formatRupiah(
-                      size.price
+                      {sizeOutOfStock && (
+                        <span className="font-poppins text-[8px] uppercase tracking-wide text-[#B3565F]">
+                          {t.outOfStock}
+                        </span>
+                      )}
+                    </span>
+
+                    <span className="block font-poppins text-[9px] text-[#2a2a2a] mt-1">
+                      {size.quantity} {t.stems}
+                    </span>
+
+                    <span className="block font-poppins text-[9px] text-[#5A121D] mt-1">
+                      {formatRupiah(
+                        size.price
+                      )}
+                    </span>
+
+                    {!sizeOutOfStock && (
+                      <span className="block font-poppins text-[9px] text-[#8C8176] mt-0.5">
+                        {String(size.stock)}{" "}
+                        {t.stems}
+                      </span>
                     )}
-                  </span>
-                </button>
-              )
+                  </button>
+                );
+              }
             )}
           </div>
+
+          {isOutOfStock && (
+            <p className="mt-3 font-poppins text-[10px] text-[#B3565F]">
+              {t.chooseFrom}
+            </p>
+          )}
         </div>
 
         {/* CARD */}
@@ -597,6 +703,7 @@ function ProductOptions({
             variant="outline"
             size="md"
             fullWidth
+            disabled={isOutOfStock}
             onClick={() => {
               const item =
                 createOrder();
@@ -607,7 +714,9 @@ function ProductOptions({
             }}
             className="!rounded-full"
           >
-            {t.buyNow}
+            {isOutOfStock
+              ? t.outOfStock
+              : t.buyNow}
             <ArrowRight size={14} />
           </Button>
 
@@ -615,6 +724,7 @@ function ProductOptions({
             variant="primary"
             size="md"
             fullWidth
+            disabled={isOutOfStock}
             onClick={() => {
               const item =
                 createOrder();
@@ -625,7 +735,9 @@ function ProductOptions({
             }}
             className="!rounded-full"
           >
-            {t.addCart}
+            {isOutOfStock
+              ? t.outOfStock
+              : t.addCart}
           </Button>
 
         </div>
@@ -672,6 +784,11 @@ export default function ProductDetail() {
     error,
     setError,
   ] = useState("");
+
+  const [
+    reviews,
+    setReviews,
+  ] = useState<Review[]>([]);
 
   const relatedRef =
     useRef<HTMLDivElement>(null);
@@ -788,6 +905,58 @@ export default function ProductDetail() {
 
         }
 
+        // =================================================
+        // REVIEWS PRODUK
+        // =================================================
+
+        try {
+
+          const reviewsResponse =
+            await fetch(
+              `/api/products/${encodeURIComponent(
+                productId
+              )}/reviews`,
+              {
+                cache: "no-store",
+              }
+            );
+
+          const reviewsText =
+            await reviewsResponse.text();
+
+          let reviewsJson: unknown = null;
+
+          try {
+            reviewsJson = reviewsText
+              ? JSON.parse(reviewsText)
+              : null;
+          } catch {
+            reviewsJson = null;
+          }
+
+          const reviewsData = (
+            reviewsJson as
+              | { data?: unknown }
+              | null
+          )?.data;
+
+          setReviews(
+            Array.isArray(reviewsData)
+              ? reviewsData
+              : []
+          );
+
+        } catch (reviewsError) {
+
+          console.error(
+            "Failed to load reviews:",
+            reviewsError
+          );
+
+          setReviews([]);
+
+        }
+
       } catch (err: any) {
 
         console.error(
@@ -858,6 +1027,66 @@ export default function ProductDetail() {
       products,
       product,
     ]);
+
+  // =======================================================
+  // REVIEW STATS
+  // =======================================================
+
+  const reviewStats = useMemo(
+    () => {
+      const total = reviews.length;
+
+      const average = total
+        ? reviews.reduce(
+            (sum, review) =>
+              sum +
+              Number(review.rating),
+            0
+          ) / total
+        : 0;
+
+      const rounded =
+        Math.round(average * 10) / 10;
+
+      const raw =
+        Number(product?.rating) || 0;
+
+      const displayAverage =
+        rounded > 0
+          ? rounded
+          : raw > 0
+            ? raw
+            : 0;
+
+      return {
+        total,
+        average: displayAverage,
+        stars:
+          displayAverage > 0
+            ? Math.round(displayAverage)
+            : 5,
+        percent:
+          displayAverage > 0
+            ? Math.round(
+                displayAverage * 20
+              )
+            : 0,
+        distribution:
+          total > 0
+            ? getRatingDistribution(reviews)
+            : [5, 4, 3, 2, 1].map(
+                (star) => ({
+                  star,
+                  percent: 0,
+                })
+              ),
+      };
+    },
+    [
+      reviews,
+      product,
+    ]
+  );
 
   // =======================================================
   // BUY NOW
@@ -1072,18 +1301,20 @@ export default function ProductDetail() {
                 <div className="flex items-center gap-3">
 
                   <span className="font-cormorant-garamond text-5xl text-[#5A121D] leading-none">
-                    4.8
+                    {reviewStats.average > 0
+                      ? reviewStats.average.toFixed(1)
+                      : "-"}
                   </span>
 
                   <div>
 
                     <ReviewStars
-                      rating={5}
+                      rating={reviewStats.stars}
                     />
 
                     <p className="font-poppins text-[10px] text-[#2a2a2a] mt-1">
                       {t.basedOn}{" "}
-                      {REVIEWS.length}{" "}
+                      {reviewStats.total}{" "}
                       {t.reviewCount}
                     </p>
 
@@ -1097,34 +1328,11 @@ export default function ProductDetail() {
 
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
 
-                    {[
-                      {
-                        star: 5,
-                        percent: 82,
-                      },
-                      {
-                        star: 4,
-                        percent: 12,
-                      },
-                      {
-                        star: 3,
-                        percent: 4,
-                      },
-                      {
-                        star: 2,
-                        percent: 1,
-                      },
-                      {
-                        star: 1,
-                        percent: 1,
-                      },
-                    ].map(
+                    {reviewStats.distribution.map(
                       (item) => (
 
                         <div
-                          key={
-                            item.star
-                          }
+                          key={item.star}
                           className="flex items-center gap-1.5 min-w-[90px]"
                         >
 
@@ -1169,86 +1377,100 @@ export default function ProductDetail() {
 
             <div className="p-6 sm:p-8">
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {reviews.length === 0 ? (
 
-                {REVIEWS.map(
-                  (review, index) => (
+                <p className="font-poppins text-xs text-[#8C8176] text-center py-6">
+                  -
+                </p>
 
-                    <div
-                      key={`${review.name}-${review.product}`}
-                      className="min-w-0"
-                    >
+              ) : (
 
-                      <div className="flex items-start justify-between gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
 
-                        <div>
+                  {reviews.map(
+                    (review) => (
 
-                          <p className="font-poppins text-xs font-semibold text-[#5A121D]">
-                            {review.name}
-                          </p>
+                      <div
+                        key={review.id}
+                        className="min-w-0"
+                      >
 
-                          <p className="font-poppins text-[10px] text-[#2a2a2a] mt-0.5">
-                            {t.verifiedBuyer}
-                          </p>
+                        <div className="flex items-start justify-between gap-3">
+
+                          <div>
+
+                            <p className="font-poppins text-xs font-semibold text-[#5A121D]">
+                              {review.user_name}
+                            </p>
+
+                            <p className="font-poppins text-[10px] text-[#8C8176] mt-0.5">
+                              {formatReviewDate(
+                                review.created_at,
+                                lang
+                              )}
+                            </p>
+
+                          </div>
+
+                          <div className="flex items-center gap-1">
+
+                            <ReviewStars
+                              rating={
+                                Number(review.rating) || 0
+                              }
+                            />
+
+                            <span className="font-poppins text-[9px] text-[#2a2a2a]">
+                              {(
+                                Number(review.rating) || 0
+                              ).toFixed(1)}
+                            </span>
+
+                          </div>
 
                         </div>
 
-                        <div className="flex items-center gap-1">
+                        {review.title ? (
+                          <p className="font-cormorant-garamond text-lg text-[#5A121D] leading-tight mt-3">
+                            {review.title}
+                          </p>
+                        ) : null}
 
-                          <ReviewStars
-                            rating={
-                              review.rating
-                            }
-                          />
+                        {review.comment ? (
+                          <p className="font-poppins text-xs text-[#2a2a2a] leading-relaxed mt-2">
+                            {review.comment}
+                          </p>
+                        ) : null}
 
-                          <span className="font-poppins text-[9px] text-[#2a2a2a]">
-                            {review.rating}.0
-                          </span>
+                        {review.photos &&
+                        review.photos.length > 0 ? (
+                          <div className="flex flex-wrap gap-2 mt-4">
+                            {review.photos.slice(0, 3).map(
+                              (photo, photoIndex) => (
+                                <img
+                                  key={`${review.id}-${photoIndex}`}
+                                  src={photo}
+                                  alt={review.flower ?? product.name}
+                                  className="w-16 h-16 rounded-lg object-cover bg-[#EAE1D0]"
+                                />
+                              )
+                            )}
+                          </div>
+                        ) : null}
 
-                        </div>
+                        <p className="inline-flex items-center gap-1.5 font-poppins text-[9px] uppercase tracking-[0.15em] text-[#2a2a2a] mt-4">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#C28E62]" />
+                          {t.purchased} {review.flower ?? product.name}
+                        </p>
 
                       </div>
 
-                      <div className="flex items-center gap-3 mt-4">
+                    )
+                  )}
 
-                        <div className="w-11 h-11 rounded-lg overflow-hidden bg-[#EAE1D0] shrink-0">
+                </div>
 
-                          <img
-                            src={
-                              review.image
-                            }
-                            alt={
-                              review.product
-                            }
-                            className="w-full h-full object-cover"
-                          />
-
-                        </div>
-
-                        <div className="min-w-0">
-
-                          <p className="font-poppins text-[9px] uppercase tracking-[0.15em] text-[#2a2a2a]">
-                            {t.purchased}
-                          </p>
-
-                          <p className="font-cormorant-garamond text-lg text-[#5A121D] leading-tight truncate">
-                            {review.product}
-                          </p>
-
-                        </div>
-
-                      </div>
-
-                      <p className="font-poppins text-xs text-[#2a2a2a] leading-relaxed mt-4">
-                        {REVIEW_COMMENTS[lang][index]}
-                      </p>
-
-                    </div>
-
-                  )
-                )}
-
-              </div>
+              )}
 
             </div>
 
@@ -1366,7 +1588,11 @@ aria-label={t.nextProducts}
 
                     <div className="p-4">
 
-                      <div className="flex items-start justify-between gap-3">
+                      <p className="font-poppins text-[9px] uppercase tracking-wider text-[#8C8176]">
+                        {String(rp.product_number || 0).padStart(2, "0")}
+                      </p>
+
+                      <div className="flex items-start justify-between gap-3 mt-1">
 
                         <div>
 
@@ -1374,8 +1600,8 @@ aria-label={t.nextProducts}
                             {rp.name}
                           </h3>
 
-                          <p className="font-poppins text-[11px] text-[#2a2a2a] mt-1 leading-relaxed">
-                            {rp.description ??
+                          <p className="font-poppins text-[11px] text-[#2a2a2a] mt-1 leading-relaxed line-clamp-2 break-words">
+                            {rp.short_description ??
                               t.relDescFallback}
                           </p>
 
@@ -1392,11 +1618,17 @@ aria-label={t.nextProducts}
                       <div className="flex items-center gap-1.5 mt-4">
 
                         <ReviewStars
-                          rating={5}
+                          rating={
+                            Number(rp.rating) > 0
+                              ? Math.round(Number(rp.rating))
+                              : 5
+                          }
                         />
 
                         <span className="font-numeric text-[10px] text-[#2a2a2a]">
-                          4.8 / 5
+                          {Number(rp.rating) > 0
+                            ? `${(Number(rp.rating) || 0).toFixed(1)} / 5`
+                            : `- / 5`}
                         </span>
 
                       </div>

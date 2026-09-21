@@ -325,7 +325,7 @@ export default function Checkout() {
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="min-h-[calc(100vh-60px)] flex items-center justify-center px-4 py-12 font-poppins bg-[#FFFBEF]"
+        className="min-h-[calc(100dvh-60px)] flex items-center justify-center px-4 py-12 font-poppins bg-[#FFFBEF]"
       >
         <div className="w-full max-w-md text-center bg-[#F5EFE0]/60 border border-[#E8E2D5] rounded-2xl p-8 shadow-sm">
           <div className="w-14 h-14 mx-auto mb-4 rounded-full bg-[#5A121D]/10 flex items-center justify-center text-[#5A121D]">
@@ -409,7 +409,7 @@ export default function Checkout() {
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="min-h-[calc(100vh-60px)] flex items-center justify-center px-4 py-12 font-poppins bg-[#FFFBEF]"
+        className="min-h-[calc(100dvh-60px)] flex items-center justify-center px-4 py-12 font-poppins bg-[#FFFBEF]"
       >
         <div className="w-full max-w-md text-center bg-[#F5EFE0]/40 rounded-2xl border border-[#E8E2D5] shadow-sm p-8">
           <ShoppingBag size={40} className="mx-auto text-[#2a2a2a]/40 mb-3" />
@@ -439,7 +439,7 @@ export default function Checkout() {
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, ease: "easeOut" }}
-      className="w-full min-h-[calc(100vh-60px)] bg-[#FFFBEF] text-[#2a2a2a] font-poppins px-4 sm:px-6 py-8"
+      className="w-full min-h-[calc(100dvh-60px)] bg-[#FFFBEF] text-[#2a2a2a] font-poppins px-4 sm:px-6 py-8"
     >
       <div className="max-w-7xl mx-auto">
         {/* HEADER */}

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, LogOut } from "lucide-react";
+import { Bell, LogOut, Menu } from "lucide-react";
 
 import { useLang } from "../../lib/lang";
 
@@ -41,6 +41,7 @@ export default function Navbar({ title }: NavbarProps) {
       profile: "Pengaturan Profil",
       idButton: "Bahasa Indonesia",
       enButton: "English",
+      openMenu: "Buka Menu",
     },
     en: {
       welcomeBack: "Welcome back to your boutique command center.",
@@ -51,6 +52,7 @@ export default function Navbar({ title }: NavbarProps) {
       profile: "Profile Settings",
       idButton: "Indonesian",
       enButton: "Bahasa Inggris",
+      openMenu: "Open Menu",
     },
   };
 
@@ -111,11 +113,27 @@ export default function Navbar({ title }: NavbarProps) {
 
   return (
     <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-[#E8E2D5] mb-6 font-poppins">
-      <div>
-        <h2 className="font-cormorant-garamond text-3xl font-semibold text-[#5A121D]">
-          {title}
-        </h2>
-        <p className="text-xs text-[#2a2a2a]">{t.welcomeBack}</p>
+      <div className="flex items-center gap-3">
+        {/* HAMBURGER (MOBILE) */}
+        <button
+          onClick={() =>
+            window.dispatchEvent(
+              new CustomEvent("lovecco:admin-open-menu")
+            )
+          }
+          title={t.openMenu}
+          aria-label={t.openMenu}
+          className="md:hidden text-[#5A121D] hover:text-[#2a2a2a] transition cursor-pointer p-0.5"
+        >
+          <Menu size={22} />
+        </button>
+
+        <div>
+          <h2 className="font-cormorant-garamond text-3xl font-semibold text-[#5A121D]">
+            {title}
+          </h2>
+          <p className="text-xs text-[#2a2a2a]">{t.welcomeBack}</p>
+        </div>
       </div>
 
       <div className="flex items-center gap-4 w-full sm:w-auto justify-end">

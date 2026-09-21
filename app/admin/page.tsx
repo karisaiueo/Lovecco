@@ -23,7 +23,7 @@ import { useLang } from "../lib/lang";
 
 interface Product {
   id: string;
-  sku: string | null;
+  product_number: number;
   name: string;
   description: string | null;
   price: number;
@@ -59,7 +59,7 @@ export default function AdminDashboard() {
       pageTitle: "Manajemen Inventori",
       pageSubtitle:
         "Pantau dan kelola koleksi bunga serta tingkat stok Anda.",
-      searchPlaceholder: "Cari produk atau SKU...",
+      searchPlaceholder: "Cari produk...",
       addNewProduct: "Tambah Produk Baru",
       totalProducts: "Total Produk",
       lowStock: "Stok Menipis",
@@ -72,7 +72,6 @@ export default function AdminDashboard() {
       loadingProducts: "Memuat produk...",
       emptyProducts:
         'Belum ada produk. Klik "Add New Product" untuk menambah.',
-      noSku: "Tidak ada SKU",
       productIdLabel: (id: string) => `Product ID: ${id}`,
       sortLabels: {
         "created_at:desc": "Terbaru",
@@ -107,7 +106,7 @@ export default function AdminDashboard() {
       pageTitle: "Inventory Management",
       pageSubtitle:
         "Monitor and manage your floral collections and stock levels.",
-      searchPlaceholder: "Search product or SKU...",
+      searchPlaceholder: "Search product...",
       addNewProduct: "Add New Product",
       totalProducts: "Total Products",
       lowStock: "Low Stock",
@@ -120,7 +119,6 @@ export default function AdminDashboard() {
       loadingProducts: "Loading products...",
       emptyProducts:
         'No products yet. Click "Add New Product" to add one.',
-      noSku: "No SKU",
       productIdLabel: (id: string) => `Product ID: ${id}`,
       sortLabels: {
         "created_at:desc": "Newest",
@@ -398,7 +396,7 @@ export default function AdminDashboard() {
 
       <Sidebar activeMenu={activeMenu} setActiveMenu={setActiveMenu} />
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col h-[100dvh] overflow-hidden">
         {/* NAVBAR */}
 
         <div className="bg-[#FFFBEF]/90 backdrop-blur-md px-6 md:px-8 pt-4 md:pt-5 z-25 sticky top-0">
@@ -435,7 +433,7 @@ export default function AdminDashboard() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3 w-full md:w-auto">
+            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
               {/* SEARCH */}
               <div className="relative flex-1 md:flex-none md:w-56">
                 <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#2a2a2a]/60">
@@ -603,7 +601,7 @@ export default function AdminDashboard() {
                   )}
 
                   {!loading &&
-                    pagedProducts.map((item, index) => (
+                    pagedProducts.map((item) => (
                       <tr
                         key={item.id}
                         className="hover:bg-[#F5EFE0]/80 transition-colors"
@@ -627,15 +625,18 @@ export default function AdminDashboard() {
                             </div>
 
                             <div>
+                              <p className="text-[10px] text-[#8C8176]">
+                                {t.productIdLabel(
+                                  String(item.product_number || 0).padStart(
+                                    2,
+                                    "0"
+                                  )
+                                )}
+                              </p>
+
                               <h4 className="font-cormorant-garamond text-base font-semibold text-[#5A121D]">
                                 {item.name}
                               </h4>
-
-                              <p className="text-[10px] text-[#2a2a2a]">
-                                {t.productIdLabel(
-                                  String(index + 1).padStart(2, "0")
-                                )}
-                              </p>
                             </div>
                           </div>
                         </td>

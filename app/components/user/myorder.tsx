@@ -815,29 +815,26 @@ export default function MyOrders({
                       </motion.button>
 
                       {/* LACAK */}
-                      {(order.status === "shipped" ||
-                        order.status === "delivered") && (
-                        <motion.button
-                          whileHover={{ scale: 1.02 }}
-                          whileTap={{ scale: 0.98 }}
-                          onClick={() =>
-                            onTrackOrder?.(order.orderId)
-                          }
-                          className="
-                            px-5
-                            py-2
-                            rounded-xl
-                            bg-[#5A121D]
-                            text-[#FFFBEF]
-                            text-[12px]
-                            hover:bg-[#3d0b13]
-                            transition
-                            cursor-pointer
-                          "
-                        >
-                          {t.trackBtn}
-                        </motion.button>
-                      )}
+                      <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() =>
+                          onTrackOrder?.(order.orderId)
+                        }
+                        className="
+                          px-5
+                          py-2
+                          rounded-xl
+                          bg-[#5A121D]
+                          text-[#FFFBEF]
+                          text-[12px]
+                          hover:bg-[#3d0b13]
+                          transition
+                          cursor-pointer
+                        "
+                      >
+                        {t.trackBtn}
+                      </motion.button>
 
                       {/* BATAL */}
                       {canCancel(order) && (

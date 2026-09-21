@@ -17,8 +17,12 @@ export async function GET(request: Request) {
     const [rows] = await pool.query(
       `SELECT
          p.id,
-         p.sku,
+         (SELECT COUNT(*)
+          FROM products p2
+          WHERE p2.created_at < p.created_at
+             OR (p2.created_at = p.created_at AND p2.id <= p.id)) AS product_number,
          p.name,
+         p.short_description,
          p.description,
          p.price,
          p.image_url,
@@ -29,10 +33,10 @@ export async function GET(request: Request) {
        FROM products p
        LEFT JOIN categories c ON c.id = p.category_id
        WHERE p.is_active = 1
-         AND (p.name LIKE ? OR p.description LIKE ?)
+         AND (p.name LIKE ? OR p.short_description LIKE ? OR p.description LIKE ?)
        ORDER BY p.created_at DESC
        LIMIT 12`,
-      [pattern, pattern]
+      [pattern, pattern, pattern]
     );
 
     const data = (rows as any[]).map((row) => {

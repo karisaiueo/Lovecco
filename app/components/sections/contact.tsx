@@ -352,7 +352,7 @@ export default function Contact() {
         </div>
 
         {/* INSTAGRAM STRIP */}
-        <div className="flex items-center justify-center gap-2.5 pt-10 md:pt-12">
+        <div className="flex items-center justify-center gap-2.5 flex-wrap pt-10 md:pt-12">
           <Camera size={15} className="text-[#8A1828]" />
 
           <p className="font-poppins text-xs text-[#2a2a2a]">

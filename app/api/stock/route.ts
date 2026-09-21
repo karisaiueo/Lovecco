@@ -23,7 +23,12 @@ export async function GET() {
   try {
     const [rows] = await pool.query(
       `SELECT
-         p.id, p.name, p.sku, p.description, p.price, p.image_url,
+         p.id,
+         (SELECT COUNT(*)
+          FROM products p2
+          WHERE p2.created_at < p.created_at
+             OR (p2.created_at = p.created_at AND p2.id <= p.id)) AS product_number,
+         p.name, p.description, p.price, p.image_url,
          p.stock, p.is_active, p.category_id, p.created_at,
          c.name AS category_name
        FROM products p
@@ -45,8 +50,8 @@ export async function GET() {
 
         return {
           id: row.id,
+          product_number: Number(row.product_number ?? 0),
           name: row.name,
-          sku: row.sku,
           description: row.description,
           price: Number(row.price),
           image_url: row.image_url,

@@ -19,6 +19,8 @@ import {
   Sparkles,
   Warehouse,
   LucideIcon,
+  Menu,
+  X,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -148,6 +150,23 @@ export default function Sidebar({
   // Jumlah pesan (mail) admin yang belum dibaca
   const [mailUnreadCount, setMailUnreadCount] = useState(0);
 
+  // Drawer (hamburger) untuk layar kecil
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+
+  useEffect(() => {
+    const openFromNavbar = () => setIsMobileOpen(true);
+    window.addEventListener(
+      "lovecco:admin-open-menu",
+      openFromNavbar
+    );
+
+    return () =>
+      window.removeEventListener(
+        "lovecco:admin-open-menu",
+        openFromNavbar
+      );
+  }, []);
+
   useEffect(() => {
     const loadUnread = () => {
       fetch("/api/admin/notifications", {
@@ -188,6 +207,7 @@ export default function Sidebar({
 
   const handleMenuClick = (id: string, path: string) => {
     setActiveMenu(id);
+    setIsMobileOpen(false);
     router.push(path);
   };
 
@@ -264,15 +284,9 @@ export default function Sidebar({
   // RETURN
   // =====================================================
 
-  return (
-    <aside className="w-full md:w-64 bg-[#FFFBEF] border-r border-[#E8E2D5] flex flex-col flex-shrink-0 font-poppins h-screen">
-      
-      {/* =================================================
-          SIDEBAR CONTENT
-      ================================================= */}
-
+  const renderSidebarBody = (
+    <>
       <div className="flex-1 overflow-y-auto px-6 py-6 pr-1">
-
         {/* =================================================
             BRAND
         ================================================= */}
@@ -294,15 +308,12 @@ export default function Sidebar({
         ================================================= */}
 
         <div>
-
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[#2a2a2a]/70 mb-2 px-3">
             Menu
           </p>
 
           <nav className="space-y-1">
-
             {/* Dashboard + Analytics */}
-
             {MAIN_MENU.map(renderMenuButton)}
 
             {/* =================================================
@@ -310,7 +321,6 @@ export default function Sidebar({
             ================================================= */}
 
             <div className="space-y-1">
-
               <button
                 onClick={() =>
                   setIsFormDropdownOpen(
@@ -323,9 +333,7 @@ export default function Sidebar({
                     : "text-[#2a2a2a] hover:bg-[#F5EFE0] hover:text-[#5A121D]"
                 }`}
               >
-
                 <div className="flex items-center gap-3">
-
                   <FileText
                     size={17}
                     className={
@@ -336,7 +344,6 @@ export default function Sidebar({
                   />
 
                   <span>Order Forms</span>
-
                 </div>
 
                 <motion.div
@@ -352,7 +359,6 @@ export default function Sidebar({
                 >
                   <ChevronDown size={14} />
                 </motion.div>
-
               </button>
 
               {/* =================================================
@@ -360,7 +366,6 @@ export default function Sidebar({
               ================================================= */}
 
               <AnimatePresence>
-
                 {isFormDropdownOpen && (
                   <motion.div
                     initial={{
@@ -381,20 +386,14 @@ export default function Sidebar({
                     }}
                     className="overflow-hidden"
                   >
-
                     <div className="pl-6 space-y-1 pt-1 border-l-2 border-[#E8E2D5] ml-4">
-
                       {FORM_SUBMENU.map(
                         renderSubMenuButton
                       )}
-
                     </div>
-
                   </motion.div>
                 )}
-
               </AnimatePresence>
-
             </div>
 
             {/* =================================================
@@ -404,9 +403,7 @@ export default function Sidebar({
             {MAIN_MENU_AFTER_FORMS.map(
               renderMenuButton
             )}
-
           </nav>
-
         </div>
 
         {/* =================================================
@@ -414,19 +411,14 @@ export default function Sidebar({
         ================================================= */}
 
         <div className="mt-7">
-
           <p className="text-[10px] font-semibold uppercase tracking-wider text-[#2a2a2a]/70 mb-2 px-3">
             General
           </p>
 
           <nav className="space-y-1">
-
             {GENERAL_MENU.map(renderMenuButton)}
-
           </nav>
-
         </div>
-
       </div>
 
       {/* =================================================
@@ -434,13 +426,61 @@ export default function Sidebar({
       ================================================= */}
 
       <div className="px-6 pb-6 pt-4 border-t border-[#E8E2D5]/60 flex-shrink-0">
-
         <p className="text-[10px] text-[#2a2a2a] text-center">
           &copy; 2026 Petals &amp; Poetry
         </p>
-
       </div>
+    </>
+  );
 
-    </aside>
+  return (
+    <>
+      {/* =================================================
+          DESKTOP SIDEBAR (>= md)
+      ================================================= */}
+      <aside className="hidden md:flex md:w-64 bg-[#FFFBEF] border-r border-[#E8E2D5] flex flex-col flex-shrink-0 font-poppins h-screen sticky top-0">
+        {renderSidebarBody}
+      </aside>
+
+      {/* =================================================
+          MOBILE DRAWER SIDEBAR (< md)
+      ================================================= */}
+      <AnimatePresence>
+        {isMobileOpen && (
+          <div className="fixed inset-0 z-[70] md:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setIsMobileOpen(false)}
+              className="absolute inset-0 bg-[#2a2a2a]/50"
+            />
+
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{
+                type: "tween",
+                duration: 0.3,
+                ease: "easeOut",
+              }}
+              className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-[#FFFBEF] shadow-2xl flex flex-col font-poppins"
+            >
+              <button
+                onClick={() => setIsMobileOpen(false)}
+                aria-label="Tutup menu"
+                className="absolute top-4 right-4 z-10 text-[#2a2a2a] hover:text-[#5A121D] transition cursor-pointer p-1"
+              >
+                <X size={18} />
+              </button>
+
+              <div className="h-full">{renderSidebarBody}</div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

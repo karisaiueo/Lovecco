@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { pool } from "../../../lib/db";
 import { getSessionUser } from "../../../lib/session";
@@ -23,8 +24,6 @@ export async function GET(
   try {
     const { id } = await params;
 
-    console.log("GET PRODUCT DETAIL ID:", id);
-
     if (!id) {
       return NextResponse.json(
         { error: "Product ID tidak ditemukan." },
@@ -36,7 +35,10 @@ export async function GET(
       `
       SELECT
         p.id,
-        p.sku,
+        (SELECT COUNT(*)
+         FROM products p2
+         WHERE p2.created_at < p.created_at
+            OR (p2.created_at = p.created_at AND p2.id <= p.id)) AS product_number,
         p.name,
         p.short_description,
         p.description,
@@ -45,7 +47,13 @@ export async function GET(
         p.stock,
         p.is_active,
         p.category_id,
-        c.name AS category_name
+        c.name AS category_name,
+        (SELECT COALESCE(AVG(r.rating), 0)
+         FROM reviews r
+         WHERE r.product_id = p.id AND r.status = 'published') AS rating,
+        (SELECT COUNT(*)
+         FROM reviews r
+         WHERE r.product_id = p.id AND r.status = 'published') AS rating_count
       FROM products p
       LEFT JOIN categories c
         ON c.id = p.category_id
@@ -57,8 +65,6 @@ export async function GET(
 
     const products = rows as any[];
 
-    console.log("PRODUCT DETAIL RESULT:", products);
-
     if (products.length === 0) {
       return NextResponse.json(
         { error: "Produk tidak ditemukan." },
@@ -69,7 +75,7 @@ export async function GET(
     const product = products[0];
 
     const [sizeRows] = await pool.query(
-      `SELECT id, name, quantity, price, sort_order
+      `SELECT id, name, quantity, stock, price, sort_order
        FROM product_sizes
        WHERE product_id = ?
        ORDER BY sort_order ASC`,
@@ -79,7 +85,7 @@ export async function GET(
     return NextResponse.json({
       data: {
         id: String(product.id),
-        sku: product.sku ?? null,
+        product_number: Number(product.product_number ?? 0),
         name: product.name,
         short_description: product.short_description ?? "",
         description: product.description ?? null,
@@ -87,6 +93,8 @@ export async function GET(
         image_url: product.image_url ?? null,
         stock: Number(product.stock ?? 0),
         is_active: Boolean(product.is_active),
+        rating: Number(product.rating ?? 0),
+        rating_count: Number(product.rating_count ?? 0),
         category_id: product.category_id
           ? String(product.category_id)
           : null,
@@ -99,6 +107,7 @@ export async function GET(
           id: size.id,
           name: size.name,
           quantity: Number(size.quantity ?? 0),
+          stock: Number(size.stock ?? 0),
           price: Number(size.price ?? 0),
           sort_order: Number(size.sort_order ?? 0),
         })),
@@ -144,6 +153,43 @@ export async function PUT(
 
     const body = await request.json();
 
+    const name = String(body.name ?? "").trim();
+    const shortDescription = body.short_description ?? "";
+    const description = body.description ?? null;
+
+    if (name === "" || shortDescription === "") {
+      return NextResponse.json(
+        {
+          error: "Nama produk dan deskripsi singkat wajib diisi.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const sizes = Array.isArray(body.sizes) ? body.sizes : null;
+
+    if (
+      sizes &&
+      (sizes.length === 0 ||
+        sizes.some(
+          (s: any) =>
+            !s.name ||
+            Number(s.quantity) <= 0 ||
+            !Number.isFinite(Number(s.price)) ||
+            Number(s.price) <= 0 ||
+            !Number.isInteger(Number(s.stock)) ||
+            Number(s.stock) < 0
+        ))
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Setiap size wajib memiliki nama, jumlah tangkai valid, harga valid, dan stok berupa bilangan bulat tidak negatif.",
+        },
+        { status: 400 }
+      );
+    }
+
     const price =
       body.price !== undefined && body.price !== "" ? Number(body.price) : null;
     const stock =
@@ -163,14 +209,6 @@ export async function PUT(
       );
     }
 
-    const name =
-      body.name !== undefined ? String(body.name).trim() : undefined;
-    const shortDescription =
-      body.short_description !== undefined
-        ? String(body.short_description)
-        : undefined;
-    const description =
-      body.description !== undefined ? String(body.description) : undefined;
     const imageUrl =
       body.image_url !== undefined && body.image_url !== ""
         ? String(body.image_url).trim()
@@ -180,15 +218,13 @@ export async function PUT(
     const sets: string[] = [];
     const values: any[] = [];
 
-    if (name !== undefined && name !== "") {
+    if (name !== "") {
       sets.push("name = ?");
       values.push(name);
     }
 
-    if (shortDescription !== undefined) {
-      sets.push("short_description = ?");
-      values.push(shortDescription);
-    }
+    sets.push("short_description = ?");
+    values.push(shortDescription);
 
     if (price !== null) {
       sets.push("price = ?");
@@ -228,6 +264,56 @@ export async function PUT(
       `UPDATE products SET ${sets.join(", ")} WHERE id = ?`,
       [...values, id]
     );
+
+    // =========================
+    // UPDATE PRODUCT SIZES + REKALKULASI HARGA & STOK
+    // =========================
+
+    if (sizes) {
+      await pool.execute(
+        `DELETE FROM product_sizes WHERE product_id = ?`,
+        [id]
+      );
+
+      const sizeValues = sizes.map((size: any, index: number) => [
+        randomUUID(),
+        id,
+        size.name.trim(),
+        Number(size.quantity),
+        Number(size.stock),
+        Number(size.price),
+        index,
+      ]);
+
+      await pool.query(
+        `
+        INSERT INTO product_sizes (
+          id,
+          product_id,
+          name,
+          quantity,
+          stock,
+          price,
+          sort_order
+        )
+        VALUES ?
+        `,
+        [sizeValues]
+      );
+
+      const lowestPrice = Math.min(
+        ...sizes.map((size: any) => Number(size.price))
+      );
+      const totalStock = sizes.reduce(
+        (sum: number, size: any) => sum + Number(size.stock),
+        0
+      );
+
+      await pool.execute(
+        `UPDATE products SET price = ?, stock = ?, updated_at = NOW() WHERE id = ?`,
+        [lowestPrice, totalStock, id]
+      );
+    }
 
     return NextResponse.json({
       message: "Produk berhasil diperbarui.",

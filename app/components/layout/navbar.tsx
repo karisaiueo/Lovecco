@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { useLang } from "../../lib/lang";
 
 import {
@@ -11,6 +12,7 @@ import {
   Bell,
   X,
   Flower2,
+  Menu,
 } from "lucide-react";
 
 type TabType =
@@ -74,6 +76,9 @@ const dict = {
     floralFallback: "Aransemen bunga yang indah",
     btnId: "Bahasa Indonesia",
     btnEn: "English",
+    openMenu: "Buka menu",
+    closeMenu: "Tutup menu",
+    myAccount: "Akun Saya",
   },
   en: {
     home: "Home",
@@ -91,6 +96,9 @@ const dict = {
     floralFallback: "Beautiful floral arrangement",
     btnId: "Indonesian",
     btnEn: "Bahasa Inggris",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
+    myAccount: "My Account",
   },
 };
 
@@ -112,6 +120,7 @@ export default function Navbar({
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const t = dict[lang];
 
@@ -162,12 +171,30 @@ export default function Navbar({
     onTabChange(tab);
   };
 
+  const goToTabFromMenu = (tab: TabType) => {
+    setIsMobileMenuOpen(false);
+    goToTab(tab);
+  };
+
   return (
+    <>
     <header className="fixed top-0 left-0 right-0 z-50 bg-[#FFFBEF]/90 backdrop-blur-md border-b border-[#E8E2D5]/60">
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between font-poppins text-[12px] tracking-wide">
 
         {/* MENU KIRI */}
         <div className="flex items-center gap-5 sm:gap-8 text-[#2a2a2a]">
+
+          {/* HAMBURGER (MOBILE) */}
+          <button
+            onClick={() => setIsMobileMenuOpen(true)}
+            className="md:hidden cursor-pointer transition-colors duration-200 hover:text-[#5A121D]"
+            aria-label={t.openMenu}
+            title={t.openMenu}
+          >
+            <Menu size={22} />
+          </button>
+
+          <div className="hidden md:flex items-center gap-5 sm:gap-8">
           {NAV_LINKS.map(({ tab, labelKey }) => {
             const isActive = activeTab === tab;
 
@@ -236,6 +263,7 @@ export default function Navbar({
               />
             )}
           </button>
+          </div>
         </div>
 
         {/* ICON KANAN */}
@@ -445,5 +473,127 @@ export default function Navbar({
         </div>
       )}
     </header>
+
+    {/* ======================================================
+        MOBILE DRAWER SIDEBAR
+    ====================================================== */}
+    <AnimatePresence>
+      {isMobileMenuOpen && (
+        <div className="fixed inset-0 z-[70] md:hidden">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => setIsMobileMenuOpen(false)}
+            className="absolute inset-0 bg-[#2a2a2a]/45"
+          />
+
+          <motion.aside
+            initial={{ x: "-100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "-100%" }}
+            transition={{ type: "tween", duration: 0.3, ease: "easeOut" }}
+            className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-[#FFFCF2] shadow-2xl flex flex-col font-poppins"
+          >
+            {/* HEADER DRAWER */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#E8E2D5]">
+              <span className="font-cormorant-garamond text-3xl text-[#5A121D] tracking-wide">
+                LOVECCO
+              </span>
+              <button
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="text-[#2a2a2a] hover:text-[#5A121D] transition cursor-pointer"
+                aria-label={t.closeMenu}
+                title={t.closeMenu}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* NAV DRAWER */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-1">
+              {NAV_LINKS.map(({ tab, labelKey }) => {
+                const isActive = activeTab === tab;
+
+                return (
+                  <button
+                    key={tab}
+                    onClick={() => goToTabFromMenu(tab)}
+                    className={`w-full text-left px-3 py-3 rounded-xl text-sm transition-colors duration-200 cursor-pointer ${
+                      isActive
+                        ? "bg-[#D8B4B4]/40 font-semibold text-[#5A121D]"
+                        : "text-[#2a2a2a] hover:bg-[#F5EFE0] hover:text-[#5A121D]"
+                    }`}
+                  >
+                    {t[labelKey]}
+                  </button>
+                );
+              })}
+
+              <button
+                onClick={() => goToTabFromMenu("contact")}
+                className={`w-full text-left px-3 py-3 rounded-xl text-sm transition-colors duration-200 cursor-pointer ${
+                  activeTab === "contact"
+                    ? "bg-[#D8B4B4]/40 font-semibold text-[#5A121D]"
+                    : "text-[#2a2a2a] hover:bg-[#F5EFE0] hover:text-[#5A121D]"
+                }`}
+              >
+                {t.contact}
+              </button>
+
+              <div className="h-px bg-[#E8E2D5] my-3" />
+
+              {NAV_ICONS.map(({ tab, icon: Icon, ariaLabelKey }) => (
+                <button
+                  key={tab}
+                  onClick={() => goToTabFromMenu(tab)}
+                  className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm transition-colors duration-200 cursor-pointer ${
+                    activeTab === tab
+                      ? "bg-[#D8B4B4]/40 font-semibold text-[#5A121D]"
+                      : "text-[#2a2a2a] hover:bg-[#F5EFE0] hover:text-[#5A121D]"
+                  }`}
+                >
+                  <Icon size={17} />
+                  {t[ariaLabelKey]}
+                </button>
+              ))}
+            </div>
+
+            {/* FOOTER DRAWER: BAHASA */}
+            <div className="px-5 py-4 border-t border-[#E8E2D5] flex items-center justify-between">
+              <span className="text-xs text-[#2a2a2a]">
+                {t.myAccount}
+              </span>
+              <div className="flex items-center border border-[#E8E2D5] rounded-full p-0.5">
+                <button
+                  onClick={() => setLang("id")}
+                  title={t.btnId}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold leading-none transition cursor-pointer ${
+                    lang === "id"
+                      ? "bg-[#5A121D] text-[#FFFBEF]"
+                      : "text-[#2a2a2a] hover:text-[#5A121D]"
+                  }`}
+                >
+                  ID
+                </button>
+                <button
+                  onClick={() => setLang("en")}
+                  title={t.btnEn}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold leading-none transition cursor-pointer ${
+                    lang === "en"
+                      ? "bg-[#5A121D] text-[#FFFBEF]"
+                      : "text-[#2a2a2a] hover:text-[#5A121D]"
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+            </div>
+          </motion.aside>
+        </div>
+      )}
+    </AnimatePresence>
+    </>
   );
 }

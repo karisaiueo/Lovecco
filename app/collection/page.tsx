@@ -78,13 +78,16 @@ interface Category {
 
 interface Product {
   id: string;
-  sku: string | null;
+  product_number: number;
   name: string;
+  short_description: string | null;
   description: string | null;
   price: number;
   image_url: string | null;
   stock: number;
   is_active: boolean;
+  rating: number;
+  rating_count: number;
   category_id: string | null;
   categories: {
     name: string;
@@ -198,6 +201,9 @@ export default function CollectionPage() {
       const matchesSearch =
         !keyword ||
         product.name.toLowerCase().includes(keyword) ||
+        (product.short_description ?? "")
+          .toLowerCase()
+          .includes(keyword) ||
         (product.description ?? "")
           .toLowerCase()
           .includes(keyword) ||
@@ -624,6 +630,11 @@ export default function CollectionPage() {
                     <div className="min-w-0">
 
                       <p className="font-poppins text-[9px] uppercase tracking-wider text-[#8C8176] mb-1">
+                        {String(product.product_number || 0).padStart(
+                          2,
+                          "0"
+                        )}{" "}
+                        ·{" "}
                         {product.categories?.name ??
                           t.collectionFallback}
                       </p>
@@ -638,6 +649,12 @@ export default function CollectionPage() {
                       >
                         {product.name}
                       </h3>
+
+                      {product.short_description ? (
+                        <p className="font-poppins text-[10px] text-[#8C8176] mt-1.5 leading-relaxed">
+                          {product.short_description}
+                        </p>
+                      ) : null}
 
                     </div>
 

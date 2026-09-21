@@ -48,7 +48,10 @@ export async function GET(request: Request) {
     let query = `
       SELECT
         p.id,
-        p.sku,
+        (SELECT COUNT(*)
+         FROM products p2
+         WHERE p2.created_at < p.created_at
+            OR (p2.created_at = p.created_at AND p2.id <= p.id)) AS product_number,
         p.name,
         p.short_description,
         p.description,
@@ -71,8 +74,8 @@ export async function GET(request: Request) {
     const params: Array<string | number> = [];
 
     if (rawQ.length > 0) {
-      query += ` WHERE p.name LIKE ? OR p.sku LIKE ?`;
-      params.push(`%${rawQ}%`, `%${rawQ}%`);
+      query += ` WHERE p.name LIKE ? OR p.short_description LIKE ? OR p.description LIKE ?`;
+      params.push(`%${rawQ}%`, `%${rawQ}%`, `%${rawQ}%`);
     }
 
     query += ` ORDER BY ${SORTABLE_COLUMNS[sortField]} ${sortDir.toUpperCase()}, p.created_at DESC`;
@@ -89,6 +92,7 @@ export async function GET(request: Request) {
 
       return {
         ...rest,
+        product_number: Number(row.product_number ?? 0),
         short_description: row.short_description ?? "",
         rating: Number(row.rating ?? 0),
         rating_count: Number(row.rating_count ?? 0),
@@ -122,15 +126,24 @@ export async function POST(request: Request) {
     const {
       name,
       price,
+      short_description = null,
       stock = 0,
       image_url = null,
       description = null,
       is_active = true,
     } = body;
 
-    if (!name || price === undefined) {
+    if (
+      !name ||
+      !short_description ||
+      !description ||
+      price === undefined
+    ) {
       return NextResponse.json(
-        { error: "name dan price wajib diisi." },
+        {
+          error:
+            "name, short_description, description, dan price wajib diisi.",
+        },
         { status: 400 }
       );
     }
@@ -143,6 +156,7 @@ export async function POST(request: Request) {
       (
         id,
         name,
+        short_description,
         description,
         price,
         image_url,
@@ -150,11 +164,12 @@ export async function POST(request: Request) {
         is_active,
         created_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, NOW())
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())
       `,
       [
         id,
         name,
+        short_description,
         description,
         price,
         image_url,

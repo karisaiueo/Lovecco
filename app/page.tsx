@@ -205,7 +205,7 @@ function MainContent() {
 
   interface ProductRow {
     id: string;
-    sku: string | null;
+    product_number: number;
     name: string;
     short_description: string | null;
     description: string | null;
@@ -213,6 +213,8 @@ function MainContent() {
     image_url: string | null;
     stock: number | string;
     is_active: boolean;
+    rating: number;
+    rating_count: number;
     category_id: string | null;
     categories: { name: string } | null;
     created_at: string;
@@ -547,7 +549,7 @@ function MainContent() {
                     variant="outline"
                     size="lg"
                     onClick={() => handleTabChange("about")}
-                    className="w-[340px]"
+                    className="w-full max-w-[340px]"
                   >
                     {t.discoverStory}
                   </Button>
@@ -556,7 +558,7 @@ function MainContent() {
                     variant="primary"
                     size="lg"
                     onClick={() => handleTabChange("collection")}
-                    className="w-[340px]"
+                    className="w-full max-w-[340px]"
                   >
                     {t.orderFlowers}
                   </Button>
@@ -653,7 +655,7 @@ function MainContent() {
 
                               <p className="font-poppins text-[10px] text-white/85 mt-1 line-clamp-1 break-words">
                                 {findFlowerProducts[0].short_description ||
-                                  findFlowerProducts[0].description}
+                                  t.floralFallback}
                               </p>
                             </div>
                           </button>
@@ -694,7 +696,7 @@ function MainContent() {
 
                                   <p className="font-poppins text-[10px] text-white/85 mt-1 line-clamp-1 break-words">
                                     {product.short_description ||
-                                      product.description}
+                                      t.floralFallback}
                                   </p>
                                 </div>
                               </button>
@@ -822,15 +824,27 @@ function MainContent() {
 
                           <div>
 
-                            <h3 className="font-cormorant-garamond text-xl md:text-2xl text-[#5A121D]">
+                            <p className="font-poppins text-[9px] uppercase tracking-wider text-[#8C8176]">
+                              {String(
+                                product.product_number || 0
+                              ).padStart(2, "0")}
+                            </p>
+
+                            <h3 className="font-cormorant-garamond text-xl md:text-2xl text-[#5A121D] mt-0.5">
                               {product.name}
                             </h3>
 
                             <p className="font-poppins text-xs md:text-[13px] text-[#2a2a2a] mt-1.5 leading-relaxed max-w-[230px]">
                               {product.short_description ||
-                                product.description ||
                                 t.floralFallback}
                             </p>
+
+                            {product.rating_count > 0 ? (
+                              <p className="font-poppins text-[10px] text-[#8C8176] mt-1.5">
+                                ★ {Number(product.rating).toFixed(1)} (
+                                {product.rating_count})
+                              </p>
+                            ) : null}
 
                           </div>
 
@@ -1021,7 +1035,7 @@ function MainContent() {
 
                             <p className="font-poppins text-[11px] text-white/85 mt-1 line-clamp-2 break-words">
                               {recommendationProducts[0].short_description ||
-                                recommendationProducts[0].description}
+                                t.floralFallback}
                             </p>
 
                           </div>
@@ -1062,8 +1076,7 @@ function MainContent() {
 
                       <div className="mt-8 border-t border-[#E8E2D5]">
 
-                        {recommendationProducts.map(
-                          (flower, index) => (
+                        {recommendationProducts.map((flower) => (
 
                             <button
                               key={flower.id}
@@ -1075,7 +1088,9 @@ function MainContent() {
                               <div className="flex items-center gap-4">
 
                                 <span className="font-poppins text-[9px] text-[#2a2a2a] w-5">
-                                  0{index + 1}
+                                  {String(
+                                    flower.product_number || 0
+                                  ).padStart(2, "0")}
                                 </span>
 
                                 <div className="w-14 h-14 rounded-[5px] overflow-hidden shrink-0">
@@ -1102,7 +1117,7 @@ function MainContent() {
 
                                   <p className="font-poppins text-[10px] text-[#2a2a2a] mt-0.5 line-clamp-1 break-words">
                                     {flower.short_description ||
-                                      flower.description}
+                                      t.floralFallback}
                                   </p>
 
                                 </div>

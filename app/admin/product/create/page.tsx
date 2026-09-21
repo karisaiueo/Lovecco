@@ -24,6 +24,7 @@ type SizeRow = {
   name: string;
   quantity: string;
   price: string;
+  stock: string;
 };
 
 const createId = () => Math.random().toString(36).slice(2, 10);
@@ -53,14 +54,23 @@ export default function CreateProductPage() {
       imageUrlHint:
         "Boleh tempel URL atau upload file gambar (maks 5 MB). Hasil upload otomatis terisi ke URL di atas.",
       ratingFromReviews: "Rating dari ulasan pelanggan",
+      shortDescriptionLabel: "Deskripsi Singkat *",
+      shortDescriptionPlaceholder:
+        "Kalimat singkat untuk kartu produk (mis. Buket mawar segar untuk momen spesial).",
+      shortDescriptionRequired: "Deskripsi singkat wajib diisi.",
+      detailedDescriptionLabel: "Deskripsi Detail *",
       descriptionPlaceholder:
         "Deskripsikan buket, bunga, dan presentasi keseluruhan...",
+      descriptionRequired: "Deskripsi detail wajib diisi.",
       statusActive: "Aktif",
       statusInactive: "Nonaktif",
       sizeLabel: "Ukuran",
       sizeNameHeader: "Nama ukuran",
       stemsHeader: "Tangkan",
       priceHeader: "Harga",
+      stockHeader: "Stok",
+      stockRequired:
+        "Stok setiap size wajib berupa bilangan bulat tidak negatif.",
       cardFollowsReadyForm: "Mengikuti Ready Form",
       cardUseLabel: "Gunakan Card",
       cardHint: "Pilihan card tersedia di Product Detail.",
@@ -103,14 +113,23 @@ export default function CreateProductPage() {
       imageUrlHint:
         "You may paste a URL or upload an image file (max 5 MB). The upload result is automatically filled into the URL above.",
       ratingFromReviews: "Rating from customer reviews",
+      shortDescriptionLabel: "Short Description *",
+      shortDescriptionPlaceholder:
+        "A short phrase for the product card (e.g. A fresh rose bouquet for a special moment).",
+      shortDescriptionRequired: "Short description is required.",
+      detailedDescriptionLabel: "Detailed Description *",
       descriptionPlaceholder:
         "Describe the bouquet, flowers, and overall presentation...",
+      descriptionRequired: "Detailed description is required.",
       statusActive: "Active",
       statusInactive: "Inactive",
       sizeLabel: "Size",
       sizeNameHeader: "Size name",
       stemsHeader: "Stems",
       priceHeader: "Price",
+      stockHeader: "Stock",
+      stockRequired:
+        "Stock for each size must be a non-negative whole number.",
       cardFollowsReadyForm: "Follows Ready Form",
       cardUseLabel: "Use Card",
       cardHint: "Card options are available in Product Detail.",
@@ -148,6 +167,7 @@ export default function CreateProductPage() {
 
   const [imageUrl, setImageUrl] = useState("");
   const [name, setName] = useState("");
+  const [shortDescription, setShortDescription] = useState("");
   const [description, setDescription] = useState("");
 
   const [isActive, setIsActive] = useState(true);
@@ -164,18 +184,21 @@ export default function CreateProductPage() {
       name: "Standard",
       quantity: "3",
       price: "120000",
+      stock: "0",
     },
     {
       id: createId(),
       name: "Deluxe",
       quantity: "6",
       price: "200000",
+      stock: "0",
     },
     {
       id: createId(),
       name: "Premium",
       quantity: "12",
       price: "360000",
+      stock: "0",
     },
   ]);
 
@@ -273,6 +296,16 @@ export default function CreateProductPage() {
       return;
     }
 
+    if (!shortDescription.trim()) {
+      alert(t.shortDescriptionRequired);
+      return;
+    }
+
+    if (!description.trim()) {
+      alert(t.descriptionRequired);
+      return;
+    }
+
     if (!imageUrl.trim()) {
       alert(t.imageRequired);
       return;
@@ -291,6 +324,17 @@ export default function CreateProductPage() {
       return;
     }
 
+    if (
+      sizes.some(
+        (size) =>
+          !Number.isInteger(Number(size.stock)) ||
+          Number(size.stock) < 0
+      )
+    ) {
+      alert(t.stockRequired);
+      return;
+    }
+
     setSaving(true);
 
     const sizeRows = sizes
@@ -304,14 +348,15 @@ export default function CreateProductPage() {
         name: size.name.trim(),
         quantity: Number(size.quantity),
         price: Number(size.price),
+        stock: Number(size.stock),
         sort_order: index,
       }));
 
     const payload = {
       name: name.trim(),
+      short_description: shortDescription.trim(),
       description: description.trim() || null,
       price: lowestPrice,
-      stock: 0,
       image_url: imageUrl.trim(),
       is_active: isActive,
 
@@ -358,7 +403,7 @@ export default function CreateProductPage() {
         setActiveMenu={setActiveMenu}
       />
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col h-[100dvh] overflow-hidden">
 
         {/* NAVBAR */}
         <div className="bg-[#FFFBEF]/90 backdrop-blur-md px-6 md:px-8 pt-4 md:pt-5 z-25 sticky top-0">
@@ -524,17 +569,38 @@ export default function CreateProductPage() {
 
                 </div>
 
-                {/* DESCRIPTION */}
+                {/* SHORT DESCRIPTION */}
 
-                <textarea
-                  value={description}
-                  onChange={(e) =>
-                    setDescription(e.target.value)
-                  }
-                  rows={3}
-                  placeholder={t.descriptionPlaceholder}
-                  className="font-poppins text-xs text-[#2a2a2a] mt-5 leading-relaxed max-w-xl bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 outline-none resize-none focus:border-[#5A121D]/50"
-                />
+                <label className="block mt-5 max-w-xl">
+                  <span className="font-poppins text-[10px] font-semibold text-[#5A121D]">
+                    {t.shortDescriptionLabel}
+                  </span>
+                  <input
+                    value={shortDescription}
+                    onChange={(e) =>
+                      setShortDescription(e.target.value)
+                    }
+                    placeholder={t.shortDescriptionPlaceholder}
+                    className="w-full mt-1 bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#2a2a2a] placeholder:text-[#2a2a2a]/45 outline-none focus:border-[#5A121D]/50"
+                  />
+                </label>
+
+                {/* DETAILED DESCRIPTION */}
+
+                <label className="block mt-4 max-w-xl">
+                  <span className="font-poppins text-[10px] font-semibold text-[#5A121D]">
+                    {t.detailedDescriptionLabel}
+                  </span>
+                  <textarea
+                    value={description}
+                    onChange={(e) =>
+                      setDescription(e.target.value)
+                    }
+                    rows={4}
+                    placeholder={t.descriptionPlaceholder}
+                    className="w-full mt-1 font-poppins text-xs text-[#2a2a2a] leading-relaxed bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 outline-none resize-none focus:border-[#5A121D]/50"
+                  />
+                </label>
 
                 {/* STATUS */}
 
@@ -578,7 +644,7 @@ export default function CreateProductPage() {
                     {sizes.map((size) => (
                       <div
                         key={size.id}
-                        className="grid grid-cols-[1fr_110px_140px] gap-2 items-center rounded-xl border border-[#E8E2D5] bg-[#FFFBEF] p-2"
+                        className="grid grid-cols-[1fr_90px_120px_80px] gap-2 items-center rounded-xl border border-[#E8E2D5] bg-[#FFFBEF] p-2"
                       >
 
                         <div className="min-w-0 px-2 py-1.5 font-poppins text-[10px] font-medium text-[#5A121D]">
@@ -615,16 +681,32 @@ export default function CreateProductPage() {
                           className="bg-[#F5EFE0]/50 rounded-lg px-2 py-1.5 font-poppins text-[10px] text-[#5A121D] outline-none"
                         />
 
+                        <input
+                          value={size.stock}
+                          onChange={(e) =>
+                            updateSize(
+                              size.id,
+                              "stock",
+                              e.target.value
+                            )
+                          }
+                          type="number"
+                          min="0"
+                          placeholder="0"
+                          className="bg-[#F5EFE0]/50 rounded-lg px-2 py-1.5 font-poppins text-[10px] text-[#5A121D] outline-none"
+                        />
+
                       </div>
                     ))}
 
                   </div>
 
-                  <div className="grid grid-cols-[1fr_110px_140px] gap-2 px-2 mt-1 font-poppins text-[8px] text-[#8C8176]">
+                  <div className="grid grid-cols-[1fr_90px_120px_80px] gap-2 px-2 mt-1 font-poppins text-[8px] text-[#8C8176]">
 
                     <span>{t.sizeNameHeader}</span>
                     <span>{t.stemsHeader}</span>
                     <span>{t.priceHeader}</span>
+                    <span>{t.stockHeader}</span>
 
                   </div>
 

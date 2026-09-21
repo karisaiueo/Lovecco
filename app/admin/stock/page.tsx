@@ -26,15 +26,14 @@ interface ProductSizeStock {
 
 interface ProductStock {
   id: string;
+  product_number: number;
   name: string;
-  sku: string | null;
   price: number;
   image_url: string | null;
   stock: number;
   is_active: boolean;
   category_name: string | null;
   created_at: string;
-  index: number;
   sizes: ProductSizeStock[];
 }
 
@@ -73,6 +72,7 @@ export default function StockPage() {
       deactivate: "Nonaktifkan",
       activate: "Aktifkan",
       invalidStockAmount: "Masukkan jumlah stok yang valid.",
+      addAmountPlaceholder: "Jumlah",
       apiNotJson: "Response API stock bukan JSON.",
       errorLoadStock: "Gagal mengambil data stok.",
       errorAddStock: "Gagal menambah stok.",
@@ -109,6 +109,7 @@ export default function StockPage() {
       deactivate: "Deactivate",
       activate: "Activate",
       invalidStockAmount: "Please enter a valid stock amount.",
+      addAmountPlaceholder: "Amount",
       apiNotJson: "Stock API response is not JSON.",
       errorLoadStock: "Failed to load stock data.",
       errorAddStock: "Failed to add stock.",
@@ -127,6 +128,7 @@ export default function StockPage() {
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [adjustingSizeId, setAdjustingSizeId] = useState<string | null>(null);
+  const [amountInputs, setAmountInputs] = useState<Record<string, string>>({});
 
   async function loadProducts() {
     setLoading(true);
@@ -154,17 +156,16 @@ export default function StockPage() {
       const data = Array.isArray(json.data) ? json.data : [];
 
       setProducts(
-        data.map((product: any, index: number) => ({
+        data.map((product: any) => ({
           id: String(product.id),
+          product_number: Number(product.product_number ?? 0),
           name: product.name,
-          sku: product.sku ?? null,
           price: Number(product.price ?? 0),
           image_url: product.image_url ?? null,
           stock: Number(product.stock ?? 0),
           is_active: Boolean(product.is_active),
           category_name: product.category_name ?? null,
           created_at: product.created_at,
-          index,
           sizes: Array.isArray(product.sizes)
             ? product.sizes.map((size: any) => ({
                 id: String(size.id),
@@ -190,10 +191,11 @@ export default function StockPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleAdjustSizeStock = async (
+  const patchSizeStock = async (
     sizeId: string,
     productId: string,
-    delta: number
+    delta: number,
+    clearInput = false
   ) => {
     if (adjustingSizeId) return;
 
@@ -252,6 +254,14 @@ export default function StockPage() {
           };
         })
       );
+
+      if (clearInput) {
+        setAmountInputs((prev) => {
+          const next = { ...prev };
+          delete next[sizeId];
+          return next;
+        });
+      }
     } catch (error: any) {
       console.error("Gagal perbarui stok size:", error);
       alert(error.message || t.errorAddStock);
@@ -259,6 +269,29 @@ export default function StockPage() {
     } finally {
       setAdjustingSizeId(null);
     }
+  };
+
+  const handleAdjustSizeStock = (
+    sizeId: string,
+    productId: string,
+    delta: number
+  ) => {
+    patchSizeStock(sizeId, productId, delta);
+  };
+
+  const handleAddTypedStock = (
+    sizeId: string,
+    productId: string,
+    amountText: string
+  ) => {
+    const amount = Number(amountText);
+
+    if (!Number.isInteger(amount) || amount <= 0) {
+      alert(t.invalidStockAmount);
+      return;
+    }
+
+    patchSizeStock(sizeId, productId, amount, true);
   };
 
   const handleToggle = async (product: ProductStock) => {
@@ -373,7 +406,7 @@ export default function StockPage() {
       <Sidebar activeMenu={activeMenu} setActiveMenu={setActiveMenu} />
 
       {/* RIGHT SIDE */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col h-[100dvh] overflow-hidden">
         {/* NAVBAR */}
         <div className="bg-[#FFFBEF]/90 backdrop-blur-md px-6 md:px-8 pt-4 md:pt-5 z-25 sticky top-0">
           <Navbar title={t.navbarTitle} />
@@ -588,15 +621,18 @@ export default function StockPage() {
                       <div className="p-5">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
+                            <p className="text-[10px] text-[#8C8176]">
+                              {t.productIdLabel(
+                                String(product.product_number || 0).padStart(
+                                  2,
+                                  "0"
+                                )
+                              )}
+                            </p>
+
                             <h4 className="text-sm font-semibold text-[#5A121D] truncate">
                               {product.name}
                             </h4>
-
-                            <p className="text-[10px] text-[#2a2a2a] mt-0.5">
-                                {t.productIdLabel(
-                                  String(product.index + 1).padStart(2, "0")
-                                )}
-                              </p>
                           </div>
 
                           {product.category_name ? (
@@ -653,64 +689,112 @@ export default function StockPage() {
                                 return (
                                   <div
                                     key={size.id}
-                                    className="flex items-center justify-between gap-2 bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2"
+                                    className="bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2"
                                   >
-                                    <div className="min-w-0">
-                                      <p className="text-xs font-medium text-[#5A121D] truncate">
-                                        {size.name}
-                                      </p>
-                                      <p className="text-[9px] text-[#2a2a2a]">
-                                        {formatIDR(size.price)} ·{" "}
-                                        {size.quantity}{" "}
-                                        {t.unit.toLowerCase()}
-                                      </p>
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-medium text-[#5A121D] truncate">
+                                          {size.name}
+                                        </p>
+                                        <p className="text-[9px] text-[#2a2a2a]">
+                                          {formatIDR(size.price)} ·{" "}
+                                          {size.quantity}{" "}
+                                          {t.unit.toLowerCase()}
+                                        </p>
+                                      </div>
+
+                                      <div className="flex items-center gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleAdjustSizeStock(
+                                              size.id,
+                                              product.id,
+                                              -1
+                                            )
+                                          }
+                                          disabled={
+                                            isAdjusting || size.stock <= 0
+                                          }
+                                          className="w-7 h-7 rounded-lg border border-[#D88484] text-[#7A1D1D] text-sm font-semibold flex items-center justify-center hover:bg-[#F0C4C4]/30 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                          aria-label="Kurangi stok"
+                                        >
+                                          −
+                                        </button>
+
+                                        <span
+                                          className={`inline-block min-w-10 text-center px-2 py-1 rounded-lg text-[10px] font-medium ${
+                                            size.stock === 0
+                                              ? "bg-[#F0C4C4]/60 text-[#7A1D1D]"
+                                              : size.stock <= 5
+                                                ? "bg-[#E4C89A]/60 text-[#694713]"
+                                                : "bg-[#B4D8C2]/60 text-[#1F5434]"
+                                          }`}
+                                        >
+                                          {size.stock}
+                                        </span>
+
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleAdjustSizeStock(
+                                              size.id,
+                                              product.id,
+                                              1
+                                            )
+                                          }
+                                          disabled={isAdjusting}
+                                          className="w-7 h-7 rounded-lg bg-[#5A121D] text-[#FFFBEF] text-sm font-semibold flex items-center justify-center hover:bg-[#3d0b13] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                          aria-label="Tambah stok"
+                                        >
+                                          +
+                                        </button>
+                                      </div>
                                     </div>
 
-                                    <div className="flex items-center gap-1.5">
+                                    <div className="flex items-center gap-2 mt-2">
+                                      <input
+                                        type="number"
+                                        min={1}
+                                        value={
+                                          amountInputs[size.id] ?? ""
+                                        }
+                                        onChange={(e) =>
+                                          setAmountInputs((prev) => ({
+                                            ...prev,
+                                            [size.id]: e.target.value,
+                                          }))
+                                        }
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter") {
+                                            handleAddTypedStock(
+                                              size.id,
+                                              product.id,
+                                              amountInputs[size.id] ?? ""
+                                            );
+                                          }
+                                        }}
+                                        placeholder={t.addAmountPlaceholder}
+                                        className="w-full min-w-0 flex-1 px-2.5 py-1.5 text-[11px] bg-white border border-[#E8E2D5] rounded-lg focus:outline-none focus:border-[#5A121D] text-[#5A121D] placeholder:text-[#2a2a2a]/40"
+                                      />
+
                                       <button
                                         type="button"
                                         onClick={() =>
-                                          handleAdjustSizeStock(
+                                          handleAddTypedStock(
                                             size.id,
                                             product.id,
-                                            -1
+                                            amountInputs[size.id] ?? ""
                                           )
                                         }
                                         disabled={
-                                          isAdjusting || size.stock <= 0
+                                          isAdjusting
                                         }
-                                        className="w-7 h-7 rounded-lg border border-[#D88484] text-[#7A1D1D] text-sm font-semibold flex items-center justify-center hover:bg-[#F0C4C4]/30 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                                        aria-label="Kurangi stok"
+                                        className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-[#5A121D] text-[#FFFBEF] text-[11px] font-medium hover:bg-[#3d0b13] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                                       >
-                                        −
-                                      </button>
-
-                                      <span
-                                        className={`inline-block min-w-10 text-center px-2 py-1 rounded-lg text-[10px] font-medium ${
-                                          size.stock === 0
-                                            ? "bg-[#F0C4C4]/60 text-[#7A1D1D]"
-                                            : size.stock <= 5
-                                              ? "bg-[#E4C89A]/60 text-[#694713]"
-                                              : "bg-[#B4D8C2]/60 text-[#1F5434]"
-                                        }`}
-                                      >
-                                        {size.stock}
-                                      </span>
-
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleAdjustSizeStock(
-                                            size.id,
-                                            product.id,
-                                            1
-                                          )
-                                        }
-                                        disabled={isAdjusting}
-                                        className="w-7 h-7 rounded-lg bg-[#5A121D] text-[#FFFBEF] text-sm font-semibold flex items-center justify-center hover:bg-[#3d0b13] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                                        aria-label="Tambah stok"
-                                      >
-                                        +
+                                        {isAdjusting
+                                          ? t.saving
+                                          : t.addStock}
                                       </button>
                                     </div>
                                   </div>

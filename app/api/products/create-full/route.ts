@@ -31,7 +31,6 @@ export async function POST(request: Request) {
     short_description,
     description,
     image_url,
-    stock = 0,
     is_active = true,
     sizes = [],
   } = body;
@@ -40,10 +39,16 @@ export async function POST(request: Request) {
   // VALIDASI DASAR
   // =========================
 
-  if (!name || !image_url) {
+  if (
+    !name ||
+    !short_description ||
+    !description ||
+    !image_url
+  ) {
     return NextResponse.json(
       {
-        error: "name dan image_url wajib diisi.",
+        error:
+          "name, short_description, description, dan image_url wajib diisi.",
       },
       {
         status: 400,
@@ -81,7 +86,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // Pastikan jumlah tangkai dan harga valid
+  // Pastikan jumlah tangkai, harga, dan stok valid
   if (
     sizes.some(
       (size: any) =>
@@ -93,6 +98,24 @@ export async function POST(request: Request) {
       {
         error:
           "Jumlah tangkai dan harga setiap size harus lebih dari 0.",
+      },
+      {
+        status: 400,
+      }
+    );
+  }
+
+  if (
+    sizes.some(
+      (size: any) =>
+        !Number.isInteger(Number(size.stock)) ||
+        Number(size.stock) < 0
+    )
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Stok setiap size wajib berupa bilangan bulat tidak negatif.",
       },
       {
         status: 400,
@@ -140,6 +163,12 @@ export async function POST(request: Request) {
       )
     );
 
+    const totalStock = sizes.reduce(
+      (sum: number, size: any) =>
+        sum + (Number.isFinite(Number(size.stock)) ? Number(size.stock) : 0),
+      0
+    );
+
     // =========================
     // BUAT PRODUCT ID
     // =========================
@@ -168,10 +197,10 @@ export async function POST(request: Request) {
       [
         productId,
         name.trim(),
-        short_description?.trim() || null,
-        description?.trim() || null,
+        short_description.trim() || null,
+        description.trim() || null,
         lowestPrice,
-        Number.isFinite(Number(stock)) ? Number(stock) : 0,
+        totalStock,
         image_url.trim(),
         is_active,
       ]
@@ -187,6 +216,7 @@ export async function POST(request: Request) {
         productId,
         size.name.trim(),
         Number(size.quantity),
+        Number(size.stock),
         Number(size.price),
         index,
       ]
@@ -199,6 +229,7 @@ export async function POST(request: Request) {
           product_id,
           name,
           quantity,
+          stock,
           price,
           sort_order
         )

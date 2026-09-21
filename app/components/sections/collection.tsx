@@ -16,6 +16,7 @@ type SortOption =
 
 interface Product {
   id: string;
+  product_number: number;
   name: string;
   price: string;
   priceValue: number;
@@ -179,6 +180,10 @@ export default function CollectionPage() {
 
               return {
                 id: String(item.id),
+
+                product_number: Number(
+                  item.product_number ?? 0
+                ),
 
                 name: item.name ?? "Unnamed Product",
 
@@ -576,6 +581,13 @@ export default function CollectionPage() {
 
                       {/* NAMA PRODUK */}
 
+                      <p className="font-poppins text-[9px] uppercase tracking-wider text-[#8C8176]">
+                        {String(p.product_number || 0).padStart(
+                          2,
+                          "0"
+                        )}
+                      </p>
+
                       <div className="font-cormorant-garamond text-[20px] leading-snug text-[#5A121D]">
                         {p.name}
                       </div>
@@ -584,7 +596,6 @@ export default function CollectionPage() {
 
                       <p className="font-poppins text-[11px] text-[#2a2a2a] leading-relaxed mt-1 mb-5 line-clamp-2 break-words">
                         {p.short_description ||
-                          p.description ||
                           t.defaultDescription}
                       </p>
 

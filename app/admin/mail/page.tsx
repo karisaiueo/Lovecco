@@ -207,7 +207,7 @@ export default function MailPage() {
     <div className="min-h-screen bg-[#FFFBEF] text-[#5A121D] font-poppins flex flex-col md:flex-row overflow-hidden">
       <Sidebar activeMenu={activeMenu} setActiveMenu={setActiveMenu} />
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col h-[100dvh] overflow-hidden">
         <div className="bg-[#FFFBEF]/90 backdrop-blur-md px-6 md:px-8 pt-4 md:pt-5 z-25 sticky top-0">
           <Navbar title="Mail & Messages" />
         </div>
@@ -249,7 +249,7 @@ export default function MailPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 overflow-hidden pb-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 min-h-0 overflow-y-auto lg:overflow-hidden pb-4">
             {/* LIST */}
             <div className="lg:col-span-5 bg-[#F5EFE0]/50 border border-[#E8E2D5] rounded-2xl flex flex-col overflow-hidden shadow-xs">
               <div className="p-3 border-b border-[#E8E2D5] bg-[#F5EFE0]/80">

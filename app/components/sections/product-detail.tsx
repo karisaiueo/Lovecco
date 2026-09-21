@@ -13,11 +13,13 @@ import type { ReadyFormConfig } from "../../lib/ready-form";
 
 interface Product {
   id: string;
+  product_number: number;
   name: string;
   price: string;
   priceValue: number;
   rating: string;
   ratingValue: number;
+  rating_count: number;
   description: string;
   longDescription: string;
   image: string;
@@ -25,23 +27,23 @@ interface Product {
   hasCard: boolean;
   highlights: string[];
 
+  stock?: number;
+  sizes: Array<{
+    name: string;
+    quantity: number;
+    stock: number;
+    price: number;
+  }>;
+
   category_id?: string | null;
 
   categories?: {
     name: string;
   } | null;
 
-  stock?: number;
   is_active?: boolean;
   created_at?: string;
 }
-
-const PRODUCT_IMAGES = [
-  "https://i.pinimg.com/736x/4b/ae/27/4bae27ceae3d189d6dc78b00647d99c3.jpg",
-  "https://i.pinimg.com/736x/59/33/96/593396a0a36e7370d6b4b74f3001ef76.jpg",
-  "https://i.pinimg.com/736x/b2/61/94/b26194bb5ca2b005a49f3fe2c150e0f1.jpg",
-  "https://i.pinimg.com/736x/c7/26/40/c72640b4c7fc07895b392c98755a1164.jpg",
-];
 
 type ProductOrder = {
   cartId: string;
@@ -133,6 +135,12 @@ function ProductOptions({
   }, []);
 
   const sizes = useMemo(() => {
+    const items = Array.isArray(product.sizes)
+      ? product.sizes
+      : [];
+
+    if (items.length > 0) return items;
+
     const min = readyConfig.minQuantity;
     const max = readyConfig.maxQuantity;
 
@@ -142,24 +150,34 @@ function ProductOptions({
       {
         name: "Standard",
         quantity: min,
+        stock: Number(product.stock ?? 0),
+        price: product.priceValue,
       },
       {
         name: "Deluxe",
         quantity: middle,
+        stock: Number(product.stock ?? 0),
+        price: product.priceValue,
       },
       {
         name: "Premium",
         quantity: max,
+        stock: Number(product.stock ?? 0),
+        price: product.priceValue,
       },
     ];
-  }, [readyConfig]);
+  }, [product.sizes, product.stock, product.priceValue, readyConfig]);
 
   const currentSize = sizes[selectedSize] ?? sizes[0];
 
   const addOnPrice = useCard ? Number(readyConfig.cardPrice) || 0 : 0;
 
   const totalPrice =
-    Number(product.priceValue) * (currentSize?.quantity ?? 1) + addOnPrice;
+    Number(currentSize?.price ?? product.priceValue) + addOnPrice;
+
+  const isOutOfStock =
+    Number(currentSize?.stock ?? 0) <= 0 ||
+    Number(product.stock ?? 0) <= 0;
 
   const createOrder = (): ProductOrder | null => {
     if (!currentSize) {
@@ -172,7 +190,7 @@ function ProductOptions({
       id: product.id,
       name: product.name,
       category: product.description,
-      price: product.priceValue,
+      price: Number(currentSize?.price ?? product.priceValue),
       quantity: currentSize.quantity,
       image: product.image,
       readyForm: {
@@ -187,6 +205,12 @@ function ProductOptions({
       addOnPrice,
     };
   };
+
+  useEffect(() => {
+    if (selectedSize >= sizes.length) {
+      setSelectedSize(0);
+    }
+  }, [sizes.length, selectedSize]);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-12 items-start">
@@ -213,7 +237,7 @@ function ProductOptions({
           {product.name}
         </h1>
 
-        <div className="flex items-center gap-3 mt-3">
+        <div className="flex items-center gap-3 mt-3 flex-wrap">
           <span className="font-numeric text-lg font-semibold text-[#5A121D]">
             {new Intl.NumberFormat("id-ID", {
               style: "currency",
@@ -225,6 +249,18 @@ function ProductOptions({
           <span className="inline-flex items-center gap-1 font-numeric text-xs text-[#2a2a2a]">
             <Star size={13} className="fill-[#C28E62] text-[#C28E62]" />
             {product.rating}
+          </span>
+
+          <span
+            className={`inline-flex items-center gap-1.5 font-poppins text-[10px] px-2.5 py-1 rounded-full border ${
+              Number(product.stock ?? 0) > 0
+                ? "text-[#5A121D] border-[#5A121D]/20 bg-[#F5EFE0]/60"
+                : "text-[#991B1B] border-[#991B1B]/20 bg-rose-50"
+            }`}
+          >
+            {Number(product.stock ?? 0) > 0
+              ? `${Number(product.stock ?? 0)} tersedia`
+              : "Stok habis"}
           </span>
         </div>
 
@@ -245,26 +281,41 @@ function ProductOptions({
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            {sizes.map((size, index) => (
-              <button
-                key={size.name}
-                type="button"
-                onClick={() => setSelectedSize(index)}
-                className={`rounded-xl border p-3 text-left transition cursor-pointer ${
-                  selectedSize === index
-                    ? "border-[#5A121D] bg-[#F5EFE0]/60"
-                    : "border-[#E8E2D5] bg-[#FFFBEF] hover:border-[#5A121D]/40"
-                }`}
-              >
-                <span className="block font-poppins text-[11px] font-semibold text-[#5A121D]">
-                  {size.name}
-                </span>
+            {sizes.map((size, index) => {
+              const sizeOutOfStock = Number(size.stock ?? 0) <= 0;
 
-                <span className="block font-poppins text-[9px] text-[#2a2a2a] mt-1">
-                  {size.quantity} tangkai
-                </span>
-              </button>
-            ))}
+              return (
+                <button
+                  key={size.name}
+                  type="button"
+                  disabled={sizeOutOfStock}
+                  onClick={() => setSelectedSize(index)}
+                  className={`rounded-xl border p-3 text-left transition cursor-pointer ${
+                    selectedSize === index
+                      ? "border-[#5A121D] bg-[#F5EFE0]/60"
+                      : "border-[#E8E2D5] bg-[#FFFBEF] hover:border-[#5A121D]/40"
+                  } ${sizeOutOfStock ? "opacity-50 cursor-not-allowed" : ""}`}
+                >
+                  <span className="block font-poppins text-[11px] font-semibold text-[#5A121D]">
+                    {size.name}
+                  </span>
+
+                  <span className="block font-poppins text-[9px] text-[#2a2a2a] mt-1">
+                    {size.quantity} tangkai
+                  </span>
+
+                  <span className="block font-poppins text-[9px] mt-0.5">
+                    {sizeOutOfStock ? (
+                      <span className="text-[#991B1B]">Stok habis</span>
+                    ) : (
+                      <span className="text-[#8C8176]">
+                        {size.stock} tersedia
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -328,11 +379,19 @@ function ProductOptions({
         />
 
         {/* BUTTONS */}
+        {isOutOfStock ? (
+          <p className="font-poppins text-xs text-[#991B1B] mt-6 max-w-xl">
+            Maaf, produk ini sedang stok habis. Silakan coba ukuran lain atau
+            kunjungi kembali nanti.
+          </p>
+        ) : null}
+
         <div className="grid grid-cols-2 gap-3 mt-6 max-w-xl">
           <Button
             variant="outline"
             size="md"
             fullWidth
+            disabled={isOutOfStock}
             onClick={() => {
               const item = createOrder();
 
@@ -350,6 +409,7 @@ function ProductOptions({
             variant="primary"
             size="md"
             fullWidth
+            disabled={isOutOfStock}
             onClick={() => {
               const item = createOrder();
 
@@ -431,19 +491,35 @@ export default function ProductDetail() {
 
         const priceValue = Number(item.price ?? 0);
 
+        const ratingValue = Number(item.rating ?? 0);
+        const ratingCount = Number(item.rating_count ?? 0);
+
         const mappedProduct: Product = {
           id: String(item.id),
+          product_number: Number(item.product_number ?? 0),
           name: item.name ?? "Unnamed Product",
           price: "Rp " + priceValue.toLocaleString("id-ID"),
           priceValue,
-          rating: "— / 5",
-          ratingValue: 0,
+          rating:
+            ratingValue > 0
+              ? `${ratingValue.toFixed(1)} / 5`
+              : "— / 5",
+          ratingValue,
+          rating_count: ratingCount,
           description: item.description ?? "Beautiful floral arrangement",
           longDescription: item.description ?? "Beautiful floral arrangement",
           image: item.image_url ?? "",
           category: productCategory,
           hasCard: productCategory === "card",
           highlights: [],
+          sizes: Array.isArray(item.sizes)
+            ? item.sizes.map((s: any) => ({
+                name: s.name,
+                quantity: Number(s.quantity ?? 0),
+                stock: Number(s.stock ?? 0),
+                price: Number(s.price ?? 0),
+              }))
+            : [],
           category_id: item.category_id ?? null,
           categories: item.categories ?? null,
           stock: Number(item.stock ?? 0),
@@ -487,20 +563,36 @@ export default function ProductDetail() {
                 : "bouquets";
 
             const relatedPrice = Number(p.price ?? 0);
+            const relatedRating = Number(p.rating ?? 0);
+            const relatedRatingCount = Number(p.rating_count ?? 0);
 
             return {
               id: String(p.id),
+              product_number: Number(p.product_number ?? 0),
               name: p.name ?? "Unnamed Product",
               price: "Rp " + relatedPrice.toLocaleString("id-ID"),
               priceValue: relatedPrice,
-              rating: "— / 5",
-              ratingValue: 0,
-              description: p.description ?? "Beautiful floral arrangement",
+              rating:
+                relatedRating > 0
+                  ? `${relatedRating.toFixed(1)} / 5`
+                  : "— / 5",
+              ratingValue: relatedRating,
+              rating_count: relatedRatingCount,
+              description:
+                p.short_description ?? "Beautiful floral arrangement",
               longDescription: p.description ?? "Beautiful floral arrangement",
               image: p.image_url ?? "",
               category: relatedCategory,
               hasCard: relatedCategory === "card",
               highlights: [],
+              sizes: Array.isArray(p.sizes)
+                ? p.sizes.map((s: any) => ({
+                    name: s.name,
+                    quantity: Number(s.quantity ?? 0),
+                    stock: Number(s.stock ?? 0),
+                    price: Number(s.price ?? 0),
+                  }))
+                : [],
               category_id: p.category_id ?? null,
               categories: p.categories ?? null,
               stock: Number(p.stock ?? 0),
@@ -828,53 +920,7 @@ export default function ProductDetail() {
 
             {/* YOU MAY ALSO ADORE */}
             {(() => {
-              const dummyProducts: Product[] = [
-                {
-                  id: "dummy-1",
-                  name: "Sweet Bloom",
-                  price: "Rp 150.000",
-                  priceValue: 150000,
-                  rating: "4.9",
-                  ratingValue: 4.9,
-                  description: "A sweet and elegant floral arrangement.",
-                  longDescription: "A sweet and elegant floral arrangement.",
-                  image: PRODUCT_IMAGES[0],
-                  category: "bouquets",
-                  hasCard: false,
-                  highlights: [],
-                },
-                {
-                  id: "dummy-2",
-                  name: "Blush Garden",
-                  price: "Rp 175.000",
-                  priceValue: 175000,
-                  rating: "4.8",
-                  ratingValue: 4.8,
-                  description: "Soft blooms with a romantic touch.",
-                  longDescription: "Soft blooms with a romantic touch.",
-                  image: PRODUCT_IMAGES[1],
-                  category: "bouquets",
-                  hasCard: false,
-                  highlights: [],
-                },
-                {
-                  id: "dummy-3",
-                  name: "Elegant Bloom",
-                  price: "Rp 200.000",
-                  priceValue: 200000,
-                  rating: "4.9",
-                  ratingValue: 4.9,
-                  description: "A timeless bouquet for special moments.",
-                  longDescription: "A timeless bouquet for special moments.",
-                  image: PRODUCT_IMAGES[2],
-                  category: "bouquets",
-                  hasCard: false,
-                  highlights: [],
-                },
-              ];
-
-              const adoreProducts =
-                relatedProducts.length > 0 ? relatedProducts : dummyProducts;
+              const adoreProducts = relatedProducts;
 
               return (
                 <div className="mt-16">
@@ -918,21 +964,17 @@ export default function ProductDetail() {
                       msOverflowStyle: "none",
                     }}
                   >
-                    {adoreProducts.map((rp) => {
-                      const isDummy = rp.id.startsWith("dummy-");
-
+{adoreProducts.map((rp) => {
                       return (
                         <button
                           key={rp.id}
                           type="button"
                           onClick={() => {
-                            if (!isDummy) {
-                              router.push(
-                                `/?tab=detail&product=${encodeURIComponent(
-                                  String(rp.id)
-                                )}`
-                              );
-                            }
+                            router.push(
+                              `/?tab=detail&product=${encodeURIComponent(
+                                String(rp.id)
+                              )}`
+                            );
                           }}
                           className="
                             group
@@ -964,6 +1006,13 @@ export default function ProductDetail() {
                           <div className="p-4">
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
+                                <p className="font-poppins text-[9px] uppercase tracking-wider text-[#8C8176]">
+                                  {String(rp.product_number || 0).padStart(
+                                    2,
+                                    "0"
+                                  )}
+                                </p>
+
                                 <h3 className="font-cormorant-garamond text-2xl text-[#5A121D]">
                                   {rp.name}
                                 </h3>

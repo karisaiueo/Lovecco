@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
-import { motion } from "framer-motion";
-import { LogOut } from "lucide-react";
+import React, { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { LogOut, Menu, X } from "lucide-react";
 
 interface SidebarUser {
   id: string;
@@ -28,6 +28,8 @@ export default function Sidebar({
   setActiveTab,
   onLogout,
 }: SidebarProps) {
+  const [isMobileOpen, setIsMobileOpen] = useState(false);
+
   const menuItems = [
     { id: "dashboard", label: "Dashboard" },
     { id: "profile", label: "Profile" },
@@ -42,13 +44,13 @@ export default function Sidebar({
     .join("")
     .toUpperCase();
 
-  return (
-    <motion.aside
-      initial={{ opacity: 0, x: -20 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.4, ease: "easeOut" }}
-      className="w-full md:w-64 flex-shrink-0 bg-[#F5EFE0]/60 p-6 rounded-2xl flex flex-col justify-between h-full overflow-y-auto font-poppins"
-    >
+  const goToTab = (tab: "dashboard" | "profile" | "orders" | "trackorder") => {
+    setIsMobileOpen(false);
+    setActiveTab(tab);
+  };
+
+  const renderBody = (
+    <>
       <div>
         {/* USER INFO */}
         <div className="flex flex-col items-center text-center mb-8">
@@ -86,7 +88,7 @@ export default function Sidebar({
               <button
                 key={item.id}
                 onClick={() =>
-                  setActiveTab(
+                  goToTab(
                     item.id as
                       | "dashboard"
                       | "profile"
@@ -132,6 +134,83 @@ export default function Sidebar({
         <LogOut size={16} className="text-[#5A121D]" />
         <span>Log Out</span>
       </motion.button>
-    </motion.aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* =================================================
+          MOBILE TOGGLE (hamburger)
+      ================================================= */}
+      <button
+        onClick={() => setIsMobileOpen(true)}
+        className="md:hidden w-full flex items-center justify-between px-4 py-3 bg-[#F5EFE0]/60 rounded-2xl border border-[#E8E2D5] text-[#5A121D] cursor-pointer transition hover:bg-[#F5EFE0]"
+        aria-label="Buka menu akun"
+      >
+        <span className="font-cormorant-garamond text-xl text-[#5A121D] font-semibold">
+          {user?.name || "My Account"}
+        </span>
+        <Menu size={20} />
+      </button>
+
+      {/* =================================================
+          DESKTOP SIDEBAR (>= md)
+      ================================================= */}
+      <motion.aside
+        initial={{ opacity: 0, x: -20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.4, ease: "easeOut" }}
+        className="hidden md:flex md:w-64 flex-shrink-0 bg-[#F5EFE0]/60 p-6 rounded-2xl flex flex-col justify-between h-full overflow-y-auto font-poppins"
+      >
+        {renderBody}
+      </motion.aside>
+
+      {/* =================================================
+          MOBILE DRAWER SIDEBAR (< md)
+      ================================================= */}
+      <AnimatePresence>
+        {isMobileOpen && (
+          <div className="fixed inset-0 z-[70] md:hidden">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setIsMobileOpen(false)}
+              className="absolute inset-0 bg-[#2a2a2a]/45"
+            />
+
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{
+                type: "tween",
+                duration: 0.3,
+                ease: "easeOut",
+              }}
+              className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-[#FFFBEF] shadow-2xl flex flex-col font-poppins"
+            >
+              <div className="flex items-center justify-between px-5 py-4 border-b border-[#E8E2D5] flex-shrink-0">
+                <span className="font-cormorant-garamond text-2xl font-semibold text-[#5A121D]">
+                  {user?.name || "Account"}
+                </span>
+                <button
+                  onClick={() => setIsMobileOpen(false)}
+                  className="text-[#2a2a2a] hover:text-[#5A121D] transition cursor-pointer"
+                  aria-label="Tutup menu"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto px-5 py-5 h-full">
+                {renderBody}
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

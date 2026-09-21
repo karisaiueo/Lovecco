@@ -40,7 +40,7 @@ function writeLan(next: Lang) {
 }
 
 export function useLang(): { lang: Lang; toggle: () => void; setLang: (l: Lang) => void } {
-  const [lang, setLangState] = useState<Lang>(() => (typeof window === "undefined" ? "id" : readStorage()));
+  const [lang, setLangState] = useState<Lang>("id");
 
   useEffect(() => {
     const apply = () => setLangState(readStorage());

@@ -271,7 +271,7 @@ export default function Profile({ onLogout, user, onUserUpdate }: ProfileProps) 
   };
 
   return (
-    <div className="h-[calc(100vh-80px)] bg-[#FFFBEF] text-[#5A121D] font-poppins pt-10 pb-6 px-4 sm:px-6 max-w-7xl mx-auto flex flex-col md:flex-row gap-8 overflow-hidden">
+    <div className="h-[calc(100dvh-80px)] bg-[#FFFBEF] text-[#5A121D] font-poppins pt-10 pb-6 px-4 sm:px-6 max-w-7xl mx-auto flex flex-col md:flex-row gap-8 overflow-hidden">
       {/* ================= SIDEBAR ================= */}
       <Sidebar
         user={user}
