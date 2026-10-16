@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Cormorant_SC, Cormorant_Garamond, Poppins } from "next/font/google";
 import "./globals.css";
 
-// Definisi font
+// Font Cormorant SC
 const cormorantSC = Cormorant_SC({
   subsets: ["latin"],
   weight: ["400", "600", "700"],
@@ -10,6 +10,7 @@ const cormorantSC = Cormorant_SC({
   display: "swap",
 });
 
+// Font Cormorant Garamond
 const cormorantGaramond = Cormorant_Garamond({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
@@ -17,9 +18,10 @@ const cormorantGaramond = Cormorant_Garamond({
   display: "swap",
 });
 
+// Font Poppins
 const poppins = Poppins({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
+  weight: ["300", "400", "500", "600", "700"],
   variable: "--font-poppins",
   display: "swap",
 });
@@ -34,9 +36,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // PASTIKAN SEMUA VARIABEL DISAMBUNGKAN DI CLASSNAME HTML
-    <html 
-      lang="en" 
+    <html
+      lang="en"
       className={`${cormorantSC.variable} ${cormorantGaramond.variable} ${poppins.variable}`}
     >
       <body className="antialiased bg-[#f4f4f4] text-[#2a2a2a]">

@@ -33,9 +33,6 @@ export default function ProfilePage() {
   const dict = {
     id: {
       navbarTitle: "Profil & Pengaturan Akun",
-      pageTitle: "Pengaturan Akun & Keamanan",
-      pageSubtitle:
-        "Kelola informasi identitas profil admin serta perbarui foto profil akun toko Anda.",
       cancelEditing: "Batalkan Edit",
       editProfile: "Edit Profil",
       loadingProfile: "Memuat profil...",
@@ -73,9 +70,6 @@ export default function ProfilePage() {
     },
     en: {
       navbarTitle: "Profile & Account Settings",
-      pageTitle: "Account & Security Settings",
-      pageSubtitle:
-        "Manage your admin profile identity information and update your store account's profile photo.",
       cancelEditing: "Cancel Editing",
       editProfile: "Edit Profile",
       loadingProfile: "Loading profile...",
@@ -288,14 +282,6 @@ export default function ProfilePage() {
         >
           {/* Header Section */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1 pb-1">
-            <div>
-              <h2 className="font-cormorant-garamond text-3xl font-medium text-[#5A121D] mb-1">
-                {t.pageTitle}
-              </h2>
-              <p className="text-xs text-[#2a2a2a]">
-                {t.pageSubtitle}
-              </p>
-            </div>
           </div>
 
           {feedback && (

@@ -36,6 +36,7 @@ const dict = {
     emptyHint: "Coba pencarian atau kategori lain.",
     outOfStock: "Stok habis",
     collectionFallback: "Koleksi",
+    noRating: "— / 5",
     viewProduct: "Lihat Produk",
     prevPage: "Halaman sebelumnya",
     nextPage: "Halaman berikutnya",
@@ -64,6 +65,7 @@ const dict = {
     emptyHint: "Try another search or category.",
     outOfStock: "Out of stock",
     collectionFallback: "Collection",
+    noRating: "— / 5",
     viewProduct: "View Product",
     prevPage: "Previous page",
     nextPage: "Next page",
@@ -286,7 +288,7 @@ export default function CollectionPage() {
   // =========================================================
 
   return (
-    <main className="min-h-screen bg-[#FFFBEF] text-[#5A121D]">
+    <main className="collection-page min-h-screen bg-[#FFFBEF] text-[#5A121D]">
 
       {/* =====================================================
           NAVBAR
@@ -630,10 +632,9 @@ export default function CollectionPage() {
                     <div className="min-w-0">
 
                       <p className="font-poppins text-[9px] uppercase tracking-wider text-[#8C8176] mb-1">
-                        {String(product.product_number || 0).padStart(
-                          2,
-                          "0"
-                        )}{" "}
+                        {product.rating_count > 0
+                          ? `★ ${product.rating.toFixed(1)}`
+                          : t.noRating}{" "}
                         ·{" "}
                         {product.categories?.name ??
                           t.collectionFallback}
@@ -641,8 +642,7 @@ export default function CollectionPage() {
 
                       <h3
                         className="
-                          font-cormorant-garamond
-                          text-xl
+                          collection-card-name
                           text-[#5A121D]
                           truncate
                         "

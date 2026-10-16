@@ -444,12 +444,6 @@ export default function OrderManagementPage() {
           {/* Header Title */}
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
             <div>
-              <h2 className="font-cormorant-garamond text-4xl font-normal text-[#5A121D] mb-1">
-                {t.pageTitle}
-              </h2>
-              <p className="text-xs text-[#2a2a2a]">
-                {t.pageSubtitle}
-              </p>
             </div>
           </div>
 

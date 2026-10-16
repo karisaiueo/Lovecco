@@ -42,10 +42,7 @@ export default function ManagementPage() {
   const dict = {
     id: {
       navbarTitle: "Manajemen",
-      pageTitle: "Manajemen Pengguna",
-      pageSubtitle:
-        "Lihat data user yang terdaftar. Admin hanya dapat memblokir atau membuka blokir user, tidak dapat mengedit data user.",
-      totalAccounts: "Total Akun",
+     totalAccounts: "Total Akun",
       active: "Aktif",
       admins: "Admin",
       blocked: "Diblokir",
@@ -254,14 +251,6 @@ export default function ManagementPage() {
           className="flex-1 px-6 md:px-8 pb-12 overflow-y-auto"
         >
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-            <div>
-              <h2 className="font-cormorant-garamond text-4xl font-normal text-[#5A121D] mb-1">
-                {t.pageTitle}
-              </h2>
-              <p className="text-xs text-[#2a2a2a]">
-                {t.pageSubtitle}
-              </p>
-            </div>
           </div>
 
           {/* STATISTIK */}

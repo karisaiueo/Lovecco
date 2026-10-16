@@ -14,10 +14,6 @@ import {
   UserRound,
   BarChart3,
   LayoutDashboard,
-  FileText,
-  ChevronDown,
-  Sparkles,
-  Warehouse,
   LucideIcon,
   Menu,
   X,
@@ -66,12 +62,6 @@ const MAIN_MENU_AFTER_FORMS: MenuItem[] = [
     icon: Package,
   },
   {
-    id: "stock",
-    label: "Stock Management",
-    path: "/admin/stock",
-    icon: Warehouse,
-  },
-  {
     id: "orders",
     label: "Orders",
     path: "/admin/orders",
@@ -94,19 +84,6 @@ const MAIN_MENU_AFTER_FORMS: MenuItem[] = [
     label: "Mail & Messages",
     path: "/admin/mail",
     icon: Mail,
-  },
-];
-
-// =====================================================
-// ORDER FORMS SUBMENU
-// =====================================================
-
-const FORM_SUBMENU: MenuItem[] = [
-  {
-    id: "form-ready",
-    label: "Ready Form",
-    path: "/admin/form-ready",
-    icon: Sparkles,
   },
 ];
 
@@ -138,11 +115,6 @@ export default function Sidebar({
   setActiveMenu,
 }: SidebarProps) {
   const router = useRouter();
-
-  // Dropdown Order Forms
-  const [isFormDropdownOpen, setIsFormDropdownOpen] = useState(
-    activeMenu === "form-ready" || activeMenu === "form"
-  );
 
   // Jumlah notifikasi admin yang belum dibaca
   const [unreadCount, setUnreadCount] = useState(0);
@@ -256,31 +228,6 @@ export default function Sidebar({
   );
 
   // =====================================================
-  // SUBMENU BUTTON
-  // =====================================================
-
-  const renderSubMenuButton = ({
-    id,
-    label,
-    path,
-    icon: Icon,
-  }: MenuItem) => (
-    <button
-      key={id}
-      onClick={() => handleMenuClick(id, path)}
-      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition cursor-pointer ${
-        activeMenu === id
-          ? "bg-[#5A121D] text-[#FFFBEF] font-semibold shadow-xs"
-          : "text-[#2a2a2a] hover:bg-[#F5EFE0] hover:text-[#5A121D]"
-      }`}
-    >
-      <Icon size={14} />
-
-      <span>{label}</span>
-    </button>
-  );
-
-  // =====================================================
   // RETURN
   // =====================================================
 
@@ -315,86 +262,6 @@ export default function Sidebar({
           <nav className="space-y-1">
             {/* Dashboard + Analytics */}
             {MAIN_MENU.map(renderMenuButton)}
-
-            {/* =================================================
-                ORDER FORMS DROPDOWN
-            ================================================= */}
-
-            <div className="space-y-1">
-              <button
-                onClick={() =>
-                  setIsFormDropdownOpen(
-                    !isFormDropdownOpen
-                  )
-                }
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                  activeMenu.startsWith("form")
-                    ? "bg-[#D8B4B4]/30 text-[#5A121D] font-semibold"
-                    : "text-[#2a2a2a] hover:bg-[#F5EFE0] hover:text-[#5A121D]"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <FileText
-                    size={17}
-                    className={
-                      activeMenu.startsWith("form")
-                        ? "text-[#5A121D]"
-                        : "text-[#2a2a2a]"
-                    }
-                  />
-
-                  <span>Order Forms</span>
-                </div>
-
-                <motion.div
-                  animate={{
-                    rotate: isFormDropdownOpen
-                      ? 180
-                      : 0,
-                  }}
-                  transition={{
-                    duration: 0.25,
-                    ease: "easeInOut",
-                  }}
-                >
-                  <ChevronDown size={14} />
-                </motion.div>
-              </button>
-
-              {/* =================================================
-                  SUB MENU
-              ================================================= */}
-
-              <AnimatePresence>
-                {isFormDropdownOpen && (
-                  <motion.div
-                    initial={{
-                      opacity: 0,
-                      height: 0,
-                    }}
-                    animate={{
-                      opacity: 1,
-                      height: "auto",
-                    }}
-                    exit={{
-                      opacity: 0,
-                      height: 0,
-                    }}
-                    transition={{
-                      duration: 0.3,
-                      ease: "easeInOut",
-                    }}
-                    className="overflow-hidden"
-                  >
-                    <div className="pl-6 space-y-1 pt-1 border-l-2 border-[#E8E2D5] ml-4">
-                      {FORM_SUBMENU.map(
-                        renderSubMenuButton
-                      )}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
 
             {/* =================================================
                 PRODUCT, STOCK, ORDERS, USERS, DLL

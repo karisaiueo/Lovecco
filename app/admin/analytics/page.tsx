@@ -42,10 +42,6 @@ export default function AnalyticsPage() {
   const dict = {
     id: {
       navbarTitle: "Analitik Performa",
-      pageTitle: "Wawasan & Pertumbuhan Toko",
-      pageSubtitle:
-        "Analisis metrik keuangan, tren penjualan, dan gambaran akuisisi pelanggan.",
-      thisMonth: "Bulan Ini",
       loadingData: "Memuat data analitik...",
       noData: "Belum ada data analitik.",
       noDataHint: "Data akan tampil setelah ada pesanan masuk.",
@@ -75,10 +71,6 @@ export default function AnalyticsPage() {
     },
     en: {
       navbarTitle: "Performance Analytics",
-      pageTitle: "Store Insights & Growth",
-      pageSubtitle:
-        "Analyze financial metrics, sales trends, and customer acquisition overview.",
-      thisMonth: "This Month",
       loadingData: "Loading analytics data...",
       noData: "No analytics data yet.",
       noDataHint: "Data will appear once orders start coming in.",
@@ -198,18 +190,8 @@ export default function AnalyticsPage() {
           {/* Header & Filter */}
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
-              <h2 className="font-cormorant-garamond text-3xl font-normal text-[#5A121D] mb-1">
-                {t.pageTitle}
-              </h2>
-              <p className="text-xs text-[#2a2a2a]">
-                {t.pageSubtitle}
-              </p>
             </div>
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 px-3.5 py-2 bg-[#F5EFE0]/60 border border-[#E8E2D5] rounded-xl text-xs font-medium text-[#5A121D]">
-                <Calendar size={14} />
-                <span>{t.thisMonth}</span>
-              </div>
             </div>
           </div>
 

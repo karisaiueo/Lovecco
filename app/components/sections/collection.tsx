@@ -2,10 +2,9 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Flower2 } from "lucide-react";
+import { Check, ChevronDown, Flower2, Wallet, ShoppingBag } from "lucide-react";
 
 import FadeIn from "../layout/FadeIn";
-import Button from "../ui/Button";
 import { useLang } from "../../lib/lang";
 
 type SortOption =
@@ -57,6 +56,8 @@ const dict = {
     empty: "Belum ada produk.",
     buyNow: "Beli Sekarang →",
     addCart: "Tambah Keranjang +",
+    buyLabel: "Beli Sekarang",
+    addCartLabel: "Tambah Keranjang",
     noRating: "— / 5",
     ratingOf: (n: number) => `${n} ulasan`,
     defaultDescription: "Aransemen bunga yang indah",
@@ -81,6 +82,8 @@ const dict = {
     empty: "No products yet.",
     buyNow: "Buy Now →",
     addCart: "Add Cart +",
+    buyLabel: "Buy Now",
+    addCartLabel: "Add to Cart",
     noRating: "— / 5",
     ratingOf: (n: number) => `${n} reviews`,
     defaultDescription: "Beautiful floral arrangement",
@@ -312,6 +315,45 @@ export default function CollectionPage() {
     router.push(
       `/?tab=detail&product=${encodeURIComponent(product.id)}`
     );
+  };
+
+  const handleAddCart = (product: Product) => {
+    const cartItem = {
+      cartId: `${product.id}-${Date.now()}`,
+      id: product.id,
+      name: product.name,
+      category: product.short_description ?? "",
+      price: product.priceValue,
+      quantity: 1,
+      image: product.image,
+      readyForm: {
+        size: "Standard",
+        quantity: "1",
+        flower: product.name,
+        card: "Tanpa Card",
+        wrapping: "Included",
+      },
+      cardMessage: "",
+      notes: "",
+      addOnPrice: 0,
+    };
+
+    const saved = localStorage.getItem("lovecco-cart");
+    let cartItems: unknown[] = [];
+
+    try {
+      const parsed = saved ? JSON.parse(saved) : [];
+      cartItems = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      cartItems = [];
+    }
+
+    localStorage.setItem(
+      "lovecco-cart",
+      JSON.stringify([...cartItems, cartItem])
+    );
+
+    router.push("/?tab=cart");
   };
 
   // =========================================================
@@ -557,8 +599,79 @@ export default function CollectionPage() {
                   >
                     {/* GAMBAR PRODUK */}
 
-                    <div className="w-full h-[280px] sm:h-[300px] lg:h-[280px] overflow-hidden bg-[#EAE1D0]">
+                    <div className="relative w-full h-[280px] sm:h-[300px] lg:h-[280px] overflow-hidden bg-[#EAE1D0]">
                       <ProductImage src={p.image} alt={p.name} />
+
+                      {/* AKSI (muncul saat hover card, slide dari bawah) */}
+
+                      <div className="absolute inset-x-0 bottom-0 translate-y-full opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
+                        <div className="flex items-center justify-center gap-3 px-4 pt-10 pb-4 bg-gradient-to-t from-black/50 to-transparent">
+                          <div className="relative group/icon">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleOpenDetail(p);
+                              }}
+                              title={t.buyLabel}
+                              className="
+                                w-11
+                                h-11
+                                rounded-full
+                                flex
+                                items-center
+                                justify-center
+                                bg-[#FFFBEF]
+                                text-[#5A121D]
+                                shadow-md
+                                hover:bg-[#5A121D]
+                                hover:text-[#FFFBEF]
+                                transition
+                                cursor-pointer
+                              "
+                            >
+                              <Wallet size={18} />
+                            </button>
+
+                            <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-md bg-[#2a2a2a] text-[#FFFBEF] text-[10px] font-poppins whitespace-nowrap opacity-0 group-hover/icon:opacity-100 transition">
+                              {t.buyLabel}
+                            </span>
+                          </div>
+
+                          <div className="relative group/icon">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleAddCart(p);
+                              }}
+                              title={t.addCartLabel}
+                              className="
+                                w-11
+                                h-11
+                                rounded-full
+                                flex
+                                items-center
+                                justify-center
+                                bg-[#5A121D]
+                                text-[#FFFBEF]
+                                shadow-md
+                                hover:bg-[#3d0b13]
+                                transition
+                                cursor-pointer
+                              "
+                            >
+                              <ShoppingBag size={18} />
+                            </button>
+
+                            <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-md bg-[#2a2a2a] text-[#FFFBEF] text-[10px] font-poppins whitespace-nowrap opacity-0 group-hover/icon:opacity-100 transition">
+                              {t.addCartLabel}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
                     {/* CONTENT */}
@@ -581,55 +694,16 @@ export default function CollectionPage() {
 
                       {/* NAMA PRODUK */}
 
-                      <p className="font-poppins text-[9px] uppercase tracking-wider text-[#8C8176]">
-                        {String(p.product_number || 0).padStart(
-                          2,
-                          "0"
-                        )}
-                      </p>
-
-                      <div className="font-cormorant-garamond text-[20px] leading-snug text-[#5A121D]">
+                      <div className="font-poppins text-[14px] leading-snug text-[#5A121D]">
                         {p.name}
                       </div>
 
                       {/* SHORT DESCRIPTION (card) */}
 
-                      <p className="font-poppins text-[11px] text-[#2a2a2a] leading-relaxed mt-1 mb-5 line-clamp-2 break-words">
+                      <p className="font-poppins text-[11px] text-[#2a2a2a] leading-relaxed mt-1 mb-2 line-clamp-2 break-words">
                         {p.short_description ||
                           t.defaultDescription}
                       </p>
-
-                      {/* TOMBOL */}
-
-                      <div className="grid grid-cols-2 gap-2 mt-auto">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          fullWidth
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            handleOpenDetail(p);
-                          }}
-                          className="!rounded-full"
-                        >
-                          {t.buyNow}
-                        </Button>
-
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          fullWidth
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            handleOpenDetail(p);
-                          }}
-                          className="!rounded-full"
-                        >
-                          {t.addCart}
-                        </Button>
-                      </div>
                     </div>
                   </div>
                 ))}

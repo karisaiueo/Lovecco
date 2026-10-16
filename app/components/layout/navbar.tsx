@@ -43,11 +43,6 @@ const NAV_LINKS: {
 
 const NAV_ICONS = [
   {
-    tab: "login" as TabType,
-    icon: User,
-    ariaLabelKey: "profile" as const,
-  },
-  {
     tab: "notifications" as TabType,
     icon: Bell,
     ariaLabelKey: "notifications" as const,
@@ -56,6 +51,11 @@ const NAV_ICONS = [
     tab: "cart" as TabType,
     icon: ShoppingBag,
     ariaLabelKey: "cart" as const,
+  },
+  {
+    tab: "login" as TabType,
+    icon: User,
+    ariaLabelKey: "profile" as const,
   },
 ];
 
@@ -269,6 +269,32 @@ export default function Navbar({
         {/* ICON KANAN */}
         <div className="flex items-center gap-4 sm:gap-5 text-[#2a2a2a]">
 
+          {/* BAHASA ID / EN */}
+          <div className="flex items-center border border-[#E8E2D5] rounded-full p-0.5">
+            <button
+              onClick={() => setLang("id")}
+              title={t.btnId}
+              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold leading-none transition cursor-pointer ${
+                lang === "id"
+                  ? "bg-[#5A121D] text-[#FFFBEF]"
+                  : "text-[#2a2a2a] hover:text-[#5A121D]"
+              }`}
+            >
+              ID
+            </button>
+            <button
+              onClick={() => setLang("en")}
+              title={t.btnEn}
+              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold leading-none transition cursor-pointer ${
+                lang === "en"
+                  ? "bg-[#5A121D] text-[#FFFBEF]"
+                  : "text-[#2a2a2a] hover:text-[#5A121D]"
+              }`}
+            >
+              EN
+            </button>
+          </div>
+
           {/* SEARCH */}
           <button
             onClick={() => setIsSearchOpen(!isSearchOpen)}
@@ -284,40 +310,13 @@ export default function Navbar({
             <Search size={18} />
           </button>
 
-          {/* USER / NOTIFICATION / CART */}
+          {/* NOTIFICATION / CART / USER */}
           {NAV_ICONS.map(
             ({ tab, icon: Icon, ariaLabelKey }) => {
               const isActive = activeTab === tab;
 
               return (
                 <React.Fragment key={tab}>
-                  {tab === "notifications" && (
-                    <div className="flex items-center border border-[#E8E2D5] rounded-full p-0.5">
-                      <button
-                        onClick={() => setLang("id")}
-                        title={t.btnId}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold leading-none transition cursor-pointer ${
-                          lang === "id"
-                            ? "bg-[#5A121D] text-[#FFFBEF]"
-                            : "text-[#2a2a2a] hover:text-[#5A121D]"
-                        }`}
-                      >
-                        ID
-                      </button>
-                      <button
-                        onClick={() => setLang("en")}
-                        title={t.btnEn}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold leading-none transition cursor-pointer ${
-                          lang === "en"
-                            ? "bg-[#5A121D] text-[#FFFBEF]"
-                            : "text-[#2a2a2a] hover:text-[#5A121D]"
-                        }`}
-                      >
-                        EN
-                      </button>
-                    </div>
-                  )}
-
                   <button
                     onClick={() => goToTab(tab)}
                   aria-label={t[ariaLabelKey]}

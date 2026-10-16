@@ -132,6 +132,7 @@ const dict = {
     relDescFallback: "Aransemen bunga yang indah.",
     outOfStock: "Stok habis",
     inStock: "{n} stok tersedia",
+    available: "tersedia",
     chooseFrom: "Stok tidak tersedia untuk ukuran ini. Silakan pilih ukuran lain.",
   },
   en: {
@@ -167,6 +168,7 @@ const dict = {
     relDescFallback: "Beautiful floral arrangement.",
     outOfStock: "Out of stock",
     inStock: "{n} in stock",
+    available: "available",
     chooseFrom: "This size is out of stock. Please choose another size.",
   },
 };
@@ -353,21 +355,25 @@ function ProductOptions({
   const currentSize =
     sizes[selectedSize] ?? sizes[0];
 
-  const isOutOfStock =
-    Number(
-      currentSize?.stock ?? 0
-    ) <= 0;
+  const totalStock =
+    Number(product.stock ?? 0);
 
-  const totalStock = useMemo(
-    () =>
-      sizes.reduce(
-        (sum, size) =>
-          sum +
-          (Number(size.stock) || 0),
-        0
-      ),
-    [sizes]
-  );
+  // Stok dihitung per tangkai (product.stock = jumlah tangkai tersedia).
+  // Ketersediaan sebuah size diderivasi dari total tangkai dibagi
+  // jumlah tangkai yang dipakai size tersebut.
+  const sizeAvailableFor = (
+    size: ProductSize
+  ) => {
+    const stems = totalStock;
+
+    return Number(size.quantity) > 0
+      ? Math.floor(stems / Number(size.quantity))
+      : stems;
+  };
+
+  const isOutOfStock =
+    totalStock <= 0 ||
+    sizeAvailableFor(currentSize) <= 0;
 
   // -------------------------------------------------------
   // CARD
@@ -560,8 +566,7 @@ function ProductOptions({
             {sizes.map(
               (size, index) => {
                 const sizeOutOfStock =
-                  Number(size.stock) <=
-                  0;
+                  sizeAvailableFor(size) <= 0;
 
                 return (
                   <button
@@ -606,8 +611,8 @@ function ProductOptions({
 
                     {!sizeOutOfStock && (
                       <span className="block font-poppins text-[9px] text-[#8C8176] mt-0.5">
-                        {String(size.stock)}{" "}
-                        {t.stems}
+                        {sizeAvailableFor(size)}{" "}
+                        {t.available}
                       </span>
                     )}
                   </button>
@@ -1571,7 +1576,7 @@ aria-label={t.nextProducts}
 
                     {/* IMAGE */}
 
-                    <div className="w-full h-[270px] overflow-hidden bg-[#EAE1D0]">
+                    <div className="relative w-full h-[270px] overflow-hidden bg-[#EAE1D0]">
 
                       <img
                         src={
@@ -1582,15 +1587,33 @@ aria-label={t.nextProducts}
                         className="w-full h-full object-cover transition duration-700 group-hover:scale-[1.04]"
                       />
 
+                      <span className="pointer-events-none absolute bottom-3 right-3 px-4 py-2 rounded-full bg-[#5A121D] text-[#FFFBEF] text-[10px] font-poppins font-medium opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition duration-300">
+                        {t.viewProduct}
+                      </span>
+
                     </div>
 
                     {/* INFO */}
 
                     <div className="p-4">
 
-                      <p className="font-poppins text-[9px] uppercase tracking-wider text-[#8C8176]">
-                        {String(rp.product_number || 0).padStart(2, "0")}
-                      </p>
+                      <div className="flex items-center gap-1.5 mb-1">
+
+                        <ReviewStars
+                          rating={
+                            Number(rp.rating) > 0
+                              ? Math.round(Number(rp.rating))
+                              : 5
+                          }
+                        />
+
+                        <span className="font-numeric text-[10px] text-[#2a2a2a]">
+                          {Number(rp.rating) > 0
+                            ? `${(Number(rp.rating) || 0).toFixed(1)} / 5`
+                            : `- / 5`}
+                        </span>
+
+                      </div>
 
                       <div className="flex items-start justify-between gap-3 mt-1">
 
@@ -1611,24 +1634,6 @@ aria-label={t.nextProducts}
                           {formatRupiah(
                             rp.price
                           )}
-                        </span>
-
-                      </div>
-
-                      <div className="flex items-center gap-1.5 mt-4">
-
-                        <ReviewStars
-                          rating={
-                            Number(rp.rating) > 0
-                              ? Math.round(Number(rp.rating))
-                              : 5
-                          }
-                        />
-
-                        <span className="font-numeric text-[10px] text-[#2a2a2a]">
-                          {Number(rp.rating) > 0
-                            ? `${(Number(rp.rating) || 0).toFixed(1)} / 5`
-                            : `- / 5`}
                         </span>
 
                       </div>

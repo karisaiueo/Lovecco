@@ -170,14 +170,26 @@ function ProductOptions({
 
   const currentSize = sizes[selectedSize] ?? sizes[0];
 
+  // Stok dihitung per tangkai (product.stock = jumlah tangkai tersedia).
+  // Ketersediaan sebuah size diderivasi dari total tangkai dibagi
+  // jumlah tangkai yang dipakai size tersebut.
+  const sizeAvailableFor = (size: (typeof sizes)[number]) => {
+    const stems = Number(product.stock ?? 0);
+
+    return Number(size.quantity) > 0
+      ? Math.floor(stems / Number(size.quantity))
+      : stems;
+  };
+
+  const currentSizeAvailable = sizeAvailableFor(currentSize);
+
   const addOnPrice = useCard ? Number(readyConfig.cardPrice) || 0 : 0;
 
   const totalPrice =
     Number(currentSize?.price ?? product.priceValue) + addOnPrice;
 
   const isOutOfStock =
-    Number(currentSize?.stock ?? 0) <= 0 ||
-    Number(product.stock ?? 0) <= 0;
+    Number(product.stock ?? 0) <= 0 || currentSizeAvailable <= 0;
 
   const createOrder = (): ProductOrder | null => {
     if (!currentSize) {
@@ -233,9 +245,9 @@ function ProductOptions({
             : "Bouquets Collection"}
         </span>
 
-        <h1 className="font-cormorant-garamond text-4xl sm:text-5xl text-[#5A121D] leading-tight">
+        <h2 className="font-cormorant-garamond text-4xl sm:text-5xl text-[#5A121D] leading-tight">
           {product.name}
-        </h1>
+        </h2>
 
         <div className="flex items-center gap-3 mt-3 flex-wrap">
           <span className="font-numeric text-lg font-semibold text-[#5A121D]">
@@ -282,7 +294,7 @@ function ProductOptions({
 
           <div className="grid grid-cols-3 gap-2">
             {sizes.map((size, index) => {
-              const sizeOutOfStock = Number(size.stock ?? 0) <= 0;
+              const sizeOutOfStock = sizeAvailableFor(size) <= 0;
 
               return (
                 <button
@@ -304,15 +316,15 @@ function ProductOptions({
                     {size.quantity} tangkai
                   </span>
 
-                  <span className="block font-poppins text-[9px] mt-0.5">
-                    {sizeOutOfStock ? (
-                      <span className="text-[#991B1B]">Stok habis</span>
-                    ) : (
-                      <span className="text-[#8C8176]">
-                        {size.stock} tersedia
+<span className="block font-poppins text-[9px] mt-0.5">
+                        {sizeOutOfStock ? (
+                          <span className="text-[#991B1B]">Stok habis</span>
+                        ) : (
+                          <span className="text-[#8C8176]">
+                            {sizeAvailableFor(size)} tersedia
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
                 </button>
               );
             })}
@@ -995,23 +1007,29 @@ export default function ProductDetail() {
                             cursor-pointer
                           "
                         >
-                          <div className="w-full h-[270px] overflow-hidden bg-[#EAE1D0]">
+                          <div className="relative w-full h-[270px] overflow-hidden bg-[#EAE1D0]">
                             <img
                               src={rp.image}
                               alt={rp.name}
                               className="w-full h-full object-cover transition duration-700 group-hover:scale-[1.04]"
                             />
+
+                            <span className="pointer-events-none absolute bottom-3 right-3 px-4 py-2 rounded-full bg-[#5A121D] text-[#FFFBEF] text-[10px] font-poppins font-medium opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition duration-300">
+                              View Product
+                            </span>
                           </div>
 
                           <div className="p-4">
                             <div className="flex items-start justify-between gap-3">
                               <div className="min-w-0">
-                                <p className="font-poppins text-[9px] uppercase tracking-wider text-[#8C8176]">
-                                  {String(rp.product_number || 0).padStart(
-                                    2,
-                                    "0"
-                                  )}
-                                </p>
+                                <div className="flex items-center gap-1.5 mb-1">
+                                  <ReviewStars
+                                    rating={Math.round(rp.ratingValue)}
+                                  />
+                                  <span className="font-numeric text-[10px] text-[#2a2a2a]">
+                                    {rp.rating}
+                                  </span>
+                                </div>
 
                                 <h3 className="font-cormorant-garamond text-2xl text-[#5A121D]">
                                   {rp.name}
@@ -1024,15 +1042,6 @@ export default function ProductDetail() {
 
                               <span className="font-numeric text-[11px] font-medium text-[#5A121D] whitespace-nowrap pt-1">
                                 {rp.price}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center gap-1.5 mt-4">
-                              <ReviewStars
-                                rating={Math.round(rp.ratingValue)}
-                              />
-                              <span className="font-numeric text-[10px] text-[#2a2a2a]">
-                                {rp.rating}
                               </span>
                             </div>
 

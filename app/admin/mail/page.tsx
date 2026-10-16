@@ -219,14 +219,6 @@ export default function MailPage() {
           className="flex-1 px-6 md:px-8 pb-8 overflow-hidden flex flex-col"
         >
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-5 flex-shrink-0">
-            <div>
-              <h2 className="font-cormorant-garamond text-3xl font-normal text-[#5A121D] mb-0.5">
-                Customer Messages
-              </h2>
-              <p className="text-xs text-[#2a2a2a]">
-                Pesan yang dikirim user dari form Mail di landing page.
-              </p>
-            </div>
 
             <div className="flex items-center gap-2">
               {unreadCount > 0 && (

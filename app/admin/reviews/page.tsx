@@ -75,9 +75,6 @@ export default function ReviewsPage() {
   const dict = {
     id: {
       navbarTitle: "Ulasan",
-      pageTitle: "Ulasan Pelanggan",
-      pageSubtitle:
-        "Kelola dan balas ulasan dari pelanggan untuk menjaga standar artisanal kita.",
       averageRating: "Rata-rata Rating",
       totalLabel: "Total",
       tabLabels: {
@@ -126,9 +123,6 @@ export default function ReviewsPage() {
     },
     en: {
       navbarTitle: "Reviews",
-      pageTitle: "Customer Reviews",
-      pageSubtitle:
-        "Manage and reply to customer reviews to maintain our artisanal standards.",
       averageRating: "Average Rating",
       totalLabel: "Total",
       tabLabels: {
@@ -391,33 +385,6 @@ export default function ReviewsPage() {
           className="flex-1 px-6 md:px-8 pb-12 overflow-y-auto"
         >
           
-          {/* Header & Minimalist Stats */}
-          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
-            <div>
-              <h2 className="font-cormorant-garamond text-3xl font-normal text-[#5A121D] mb-1">
-                {t.pageTitle}
-              </h2>
-              <p className="text-xs text-[#2a2a2a]">
-                {t.pageSubtitle}
-              </p>
-            </div>
-
-            {/* Statistik Ringkas */}
-            <div className="flex items-center gap-5 text-xs text-[#2a2a2a] bg-[#F5EFE0]/40 border border-[#E8E2D5] px-4 py-2 rounded-xl">
-              <div className="flex items-center gap-1.5">
-                <Star size={14} className="text-[#C28E62] fill-[#C28E62]" />
-                <span className="font-semibold text-[#5A121D]">{stats.average}</span>
-                <span>{t.averageRating}</span>
-              </div>
-              <div className="w-[1px] h-3 bg-[#E8E2D5]" />
-              <div className="flex items-center gap-1.5">
-                <MessageSquare size={14} className="text-[#5A121D]" />
-                <span className="font-semibold text-[#5A121D]">{stats.total}</span>
-                <span>{t.totalLabel}</span>
-              </div>
-            </div>
-          </div>
-
           {/* Filter Tabs & Search Bar */}
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6">
             
@@ -451,18 +418,34 @@ export default function ReviewsPage() {
               })}
             </div>
 
-            {/* Search Input */}
-            <div className="relative flex-1 sm:max-w-xs">
-              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-[#2a2a2a]/60 pointer-events-none">
-                <Search size={14} />
-              </span>
-              <input
-                type="text"
-                placeholder={t.searchPlaceholder}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-[#F5EFE0]/60 border border-[#E8E2D5] rounded-xl text-xs text-[#5A121D] focus:outline-none focus:border-[#5A121D]"
-              />
+            {/* Search + Statistik Ringkas */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div className="relative flex-1 sm:max-w-xs">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-[#2a2a2a]/60 pointer-events-none">
+                  <Search size={14} />
+                </span>
+                <input
+                  type="text"
+                  placeholder={t.searchPlaceholder}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 bg-[#F5EFE0]/60 border border-[#E8E2D5] rounded-xl text-xs text-[#5A121D] focus:outline-none focus:border-[#5A121D]"
+                />
+              </div>
+
+              <div className="flex items-center gap-4 text-xs text-[#2a2a2a] bg-[#F5EFE0]/40 border border-[#E8E2D5] px-4 py-2 rounded-xl w-fit">
+                <div className="flex items-center gap-1.5">
+                  <Star size={14} className="text-[#C28E62] fill-[#C28E62]" />
+                  <span className="font-semibold text-[#5A121D]">{stats.average}</span>
+                  <span className="whitespace-nowrap">{t.averageRating}</span>
+                </div>
+                <div className="w-[1px] h-3 bg-[#E8E2D5]" />
+                <div className="flex items-center gap-1.5">
+                  <MessageSquare size={14} className="text-[#5A121D]" />
+                  <span className="font-semibold text-[#5A121D]">{stats.total}</span>
+                  <span>{t.totalLabel}</span>
+                </div>
+              </div>
             </div>
           </div>
 

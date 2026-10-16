@@ -110,7 +110,7 @@ const dict = {
     exploreAll: "Explore all flowers",
     loadingFlowers: "Loading flowers...",
     ourFavorites: "Our Favorites",
-    bestSeller: ["Best", "Sellers"],
+    bestSeller: ["Best Sellers"],
     bestSellerDesc:
       "Discover our most loved floral arrangements, carefully chosen to make every special moment feel even more beautiful.",
     loadingProducts: "Loading products...",
@@ -824,13 +824,18 @@ function MainContent() {
 
                           <div>
 
-                            <p className="font-poppins text-[9px] uppercase tracking-wider text-[#8C8176]">
-                              {String(
-                                product.product_number || 0
-                              ).padStart(2, "0")}
-                            </p>
+                            {product.rating_count > 0 ? (
+                              <p className="font-poppins text-[10px] text-[#8C8176]">
+                                ★ {Number(product.rating).toFixed(1)} (
+                                {product.rating_count})
+                              </p>
+                            ) : (
+                              <p className="font-poppins text-[10px] text-[#8C8176]">
+                                ★ — / 5
+                              </p>
+                            )}
 
-                            <h3 className="font-cormorant-garamond text-xl md:text-2xl text-[#5A121D] mt-0.5">
+                            <h3 className="font-poppins text-xl md:text-2xl text-[#5A121D] mt-0.5">
                               {product.name}
                             </h3>
 
@@ -838,13 +843,6 @@ function MainContent() {
                               {product.short_description ||
                                 t.floralFallback}
                             </p>
-
-                            {product.rating_count > 0 ? (
-                              <p className="font-poppins text-[10px] text-[#8C8176] mt-1.5">
-                                ★ {Number(product.rating).toFixed(1)} (
-                                {product.rating_count})
-                              </p>
-                            ) : null}
 
                           </div>
 

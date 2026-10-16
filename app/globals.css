@@ -3,7 +3,7 @@
 @theme {
   --font-cormorant-sc: var(--font-cormorant-sc), serif;
   --font-cormorant-garamond: var(--font-cormorant-garamond), serif;
-  --font-poppins: var(--font-poppins), sans-serif;
+  --font-poppins: "Poppins", sans-serif;
 
   /* Warna Kustom */
   --color-cream: #FFFDF6;
@@ -18,12 +18,17 @@ body {
 }
 
 h1,
-h2,
+h2 {
+  font-family: var(--font-cormorant-garamond);
+  margin: 0;
+}
+
 h3,
 h4,
 h5,
-h6 {
-  font-family: var(--font-cormorant-garamond);
+h6,
+h7 {
+  font-family: var(--font-poppins);
   margin: 0;
 }
 
@@ -34,16 +39,19 @@ h2 {
   font-size: 2rem;
 }
 h3 {
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 h4 {
-  font-size: 1.5rem;
+  font-size: 14px;
 }
 h5 {
   font-size: 1.2rem;
 }
 h6 {
   font-size: 0.75rem;
+}
+h7 {
+  font-size: 1.5rem;
 }
 
 p {
@@ -107,4 +115,20 @@ p {
 
 .about-page .about-red-container .about-red-icon {
   color: #eae1d0;
+}
+
+
+.admin-products-page .admin-product-name {
+  font-family: var(--font-poppins), sans-serif;
+  font-size: 1rem;
+}
+
+/* =========================
+   COLLECTION: NAMA PRODUK DI KARTU
+   Khusus halaman koleksi
+========================= */
+
+.collection-page .collection-card-name {
+  font-family: var(--font-poppins), sans-serif;
+  font-size: 1rem;
 }
