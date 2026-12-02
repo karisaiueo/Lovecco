@@ -2,8 +2,16 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
-import { ArrowRight, ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Star,
+  X,
+} from "lucide-react";
 
 import Button from "../ui/Button";
 
@@ -85,6 +93,9 @@ interface ProductReview {
   comment: string | null;
   created_at: string;
   photos: string[];
+  video_url: string | null;
+  verified: boolean;
+  admin_reply: string | null;
 }
 
 function formatReviewDate(value: string) {
@@ -126,8 +137,11 @@ function ProductOptions({
     useState<ReadyFormConfig>(DEFAULT_READY_FORM);
 
   const [selectedSize, setSelectedSize] = useState(0);
+  const [bouquetQuantity, setBouquetQuantity] = useState(1);
   const [useCard, setUseCard] = useState(false);
-  const [cardMessage, setCardMessage] = useState("");
+  const [cardTo, setCardTo] = useState("");
+  const [cardFrom, setCardFrom] = useState("");
+  const [cardNote, setCardNote] = useState("");
   const [notes, setNotes] = useState("");
 
   useEffect(() => {
@@ -183,17 +197,41 @@ function ProductOptions({
 
   const currentSizeAvailable = sizeAvailableFor(currentSize);
 
+  // Jumlah buket yang bisa dipilih, dibatasi stok size yang sedang aktif.
+  const maxBouquetQuantity = Math.max(1, currentSizeAvailable);
+
+  // Kalau stok size berubah (misalnya pindah produk), jumlah tidak boleh melebihi stok.
+  const effectiveBouquetQuantity = Math.min(
+    bouquetQuantity,
+    maxBouquetQuantity
+  );
+
   const addOnPrice = useCard ? Number(readyConfig.cardPrice) || 0 : 0;
 
-  const totalPrice =
-    Number(currentSize?.price ?? product.priceValue) + addOnPrice;
+  // Harga yang tampil = harga buket × jumlah buket + tambahan card.
+  const bouquetPrice = Number(currentSize?.price ?? product.priceValue);
+  const totalPrice = bouquetPrice * effectiveBouquetQuantity + addOnPrice;
 
   const isOutOfStock =
     Number(product.stock ?? 0) <= 0 || currentSizeAvailable <= 0;
 
+  const decreaseBouquetQuantity = () => {
+    setBouquetQuantity(Math.max(1, effectiveBouquetQuantity - 1));
+  };
+
+  const increaseBouquetQuantity = () => {
+    setBouquetQuantity(
+      Math.min(maxBouquetQuantity, effectiveBouquetQuantity + 1)
+    );
+  };
+
   const createOrder = (): ProductOrder | null => {
     if (!currentSize) {
       alert("Silakan pilih ukuran terlebih dahulu.");
+      return null;
+    }
+
+    if (isOutOfStock) {
       return null;
     }
 
@@ -203,16 +241,20 @@ function ProductOptions({
       name: product.name,
       category: product.description,
       price: Number(currentSize?.price ?? product.priceValue),
-      quantity: currentSize.quantity,
+      // quantity = jumlah buket yang dibeli (bukan jumlah tangkai).
+      quantity: effectiveBouquetQuantity,
       image: product.image,
       readyForm: {
         size: currentSize.name,
+        // Jumlah tangkai per buket tetap disimpan terpisah di readyForm.
         quantity: String(currentSize.quantity),
         flower: product.name,
         card: useCard ? "Gunakan Card" : "Tanpa Card",
         wrapping: readyConfig.wrappingNote,
       },
-      cardMessage: useCard ? cardMessage.trim() : "",
+      cardMessage: useCard
+        ? [cardTo.trim() ? `Untuk: ${cardTo.trim()}` : "", cardFrom.trim() ? `Dari: ${cardFrom.trim()}` : "", cardNote.trim() ? `Pesan: ${cardNote.trim()}` : ""].filter(Boolean).join("\n")
+        : "",
       notes: notes.trim(),
       addOnPrice,
     };
@@ -301,7 +343,11 @@ function ProductOptions({
                   key={size.name}
                   type="button"
                   disabled={sizeOutOfStock}
-                  onClick={() => setSelectedSize(index)}
+                  onClick={() => {
+                    setSelectedSize(index);
+                    // Setiap ganti size, jumlah buket kembali ke 1.
+                    setBouquetQuantity(1);
+                  }}
                   className={`rounded-xl border p-3 text-left transition cursor-pointer ${
                     selectedSize === index
                       ? "border-[#5A121D] bg-[#F5EFE0]/60"
@@ -328,6 +374,65 @@ function ProductOptions({
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        {/* QUANTITY */}
+        <div className="mt-5">
+          <div className="flex items-center justify-between mb-2">
+            <label className="font-poppins text-xs font-semibold text-[#5A121D]">
+              Jumlah Buket
+            </label>
+
+            <span className="font-poppins text-[9px] text-[#2a2a2a]">
+              {currentSizeAvailable} buket tersedia
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E8E2D5] bg-[#FFFBEF] px-3 py-3">
+            <div>
+              <p className="font-poppins text-[10px] text-[#2a2a2a]">
+                {currentSize?.name ?? "-"} · {currentSize?.quantity ?? 0}{" "}
+                tangkai / buket
+              </p>
+
+              <p className="font-poppins text-sm font-semibold text-[#5A121D] mt-0.5">
+                {new Intl.NumberFormat("id-ID", {
+                  style: "currency",
+                  currency: "IDR",
+                  minimumFractionDigits: 0,
+                }).format(totalPrice)}
+              </p>
+            </div>
+
+            <div className="flex items-center border border-[#5A121D]/30 rounded-xl bg-[#FFFBEF] overflow-hidden">
+              <button
+                type="button"
+                onClick={decreaseBouquetQuantity}
+                disabled={isOutOfStock || effectiveBouquetQuantity <= 1}
+                aria-label="Kurangi jumlah buket"
+                className="p-2 hover:bg-[#5A121D]/10 text-[#5A121D] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Minus size={12} />
+              </button>
+
+              <span className="px-4 text-xs font-semibold text-[#5A121D]">
+                {effectiveBouquetQuantity}
+              </span>
+
+              <button
+                type="button"
+                onClick={increaseBouquetQuantity}
+                disabled={
+                  isOutOfStock ||
+                  effectiveBouquetQuantity >= maxBouquetQuantity
+                }
+                aria-label="Tambah jumlah buket"
+                className="p-2 hover:bg-[#5A121D]/10 text-[#5A121D] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <Plus size={12} />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -364,20 +469,38 @@ function ProductOptions({
           </button>
 
           {useCard && (
-            <>
-              <p className="font-poppins text-[9px] text-[#2a2a2a]/70 italic mt-2 mb-1.5 leading-relaxed">
-                Cantumkan nama pengirim dan yang mendapatkan surat, baru isi
-                suratnya.
-              </p>
-
-              <textarea
-                value={cardMessage}
-                onChange={(e) => setCardMessage(e.target.value)}
-                rows={3}
-                placeholder="Tulis pesan untuk card..."
-                className="w-full bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#5A121D] placeholder:text-[#2a2a2a]/50 outline-none focus:border-[#5A121D]/50 transition resize-none"
-              />
-            </>
+            <div className="mt-2 space-y-2">
+              <div>
+                <label className="block font-poppins text-[10px] text-[#5A121D] mb-1">Untuk :</label>
+                <input
+                  type="text"
+                  value={cardTo}
+                  onChange={(e) => setCardTo(e.target.value)}
+                  placeholder="Nama penerima"
+                  className="w-full bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#5A121D] placeholder:text-[#2a2a2a]/50 outline-none focus:border-[#5A121D]/50 transition"
+                />
+              </div>
+              <div>
+                <label className="block font-poppins text-[10px] text-[#5A121D] mb-1">Dari :</label>
+                <input
+                  type="text"
+                  value={cardFrom}
+                  onChange={(e) => setCardFrom(e.target.value)}
+                  placeholder="Nama pengirim"
+                  className="w-full bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#5A121D] placeholder:text-[#2a2a2a]/50 outline-none focus:border-[#5A121D]/50 transition"
+                />
+              </div>
+              <div>
+                <label className="block font-poppins text-[10px] text-[#5A121D] mb-1">Pesan :</label>
+                <textarea
+                  value={cardNote}
+                  onChange={(e) => setCardNote(e.target.value)}
+                  rows={3}
+                  placeholder="Tulis pesan untuk card..."
+                  className="w-full bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#5A121D] placeholder:text-[#2a2a2a]/50 outline-none focus:border-[#5A121D]/50 transition resize-none"
+                />
+              </div>
+            </div>
           )}
         </div>
 
@@ -453,6 +576,8 @@ export default function ProductDetail() {
 
   const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [selectedReview, setSelectedReview] = useState<ProductReview | null>(null);
+  const [previewMedia, setPreviewMedia] = useState<{ type: "image" | "video"; src: string } | null>(null);
 
   useEffect(() => {
     if (!productId) {
@@ -518,7 +643,8 @@ export default function ProductDetail() {
               : "— / 5",
           ratingValue,
           rating_count: ratingCount,
-          description: item.description ?? "Beautiful floral arrangement",
+          description:
+            item.short_description ?? item.description ?? "Beautiful floral arrangement",
           longDescription: item.description ?? "Beautiful floral arrangement",
           image: item.image_url ?? "",
           category: productCategory,
@@ -664,7 +790,7 @@ export default function ProductDetail() {
         const rawReviews = Array.isArray(json.data) ? json.data : [];
 
         const mappedReviews: ProductReview[] = rawReviews
-          .filter((r: any) => r && r.comment && r.rating)
+          .filter((r: any) => r && r.rating)
           .map((r: any) => ({
             id: String(r.id ?? ""),
             user_name: r.user_name ?? "Pelanggan",
@@ -673,6 +799,9 @@ export default function ProductDetail() {
             comment: r.comment ?? "",
             created_at: r.created_at ?? "",
             photos: Array.isArray(r.photos) ? r.photos : [],
+            video_url: r.video_url ?? null,
+            verified: Boolean(r.verified_purchase),
+            admin_reply: typeof r.admin_reply === "string" ? r.admin_reply : null,
           }));
 
         if (!cancelled) {
@@ -873,7 +1002,14 @@ export default function ProductDetail() {
                   ) : reviews.length > 0 ? (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                       {reviews.slice(0, 3).map((review) => (
-                        <div key={review.id} className="min-w-0">
+                        <div
+                          key={review.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setSelectedReview(review)}
+                          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setSelectedReview(review); }}
+                          className="min-w-0 text-left rounded-xl p-2 -m-2 transition hover:bg-[#FFFBEF]/70 cursor-pointer"
+                        >
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <p className="font-poppins text-xs font-semibold text-[#5A121D]">
@@ -882,6 +1018,11 @@ export default function ProductDetail() {
                               <p className="font-poppins text-[10px] text-[#2a2a2a] mt-0.5">
                                 {formatReviewDate(review.created_at)}
                               </p>
+                              {review.verified && (
+                                <p className="font-poppins text-[9px] text-[#1F5434] mt-0.5">
+                                  Pembelian Terverifikasi
+                                </p>
+                              )}
                             </div>
 
                             <div className="flex items-center gap-1">
@@ -895,11 +1036,7 @@ export default function ProductDetail() {
                           <div className="flex items-center gap-3 mt-4">
                             <div className="w-11 h-11 rounded-lg overflow-hidden bg-[#EAE1D0] shrink-0">
                               <img
-                                src={
-                                  review.photos[0] ||
-                                  product.image ||
-                                  `${review.id}-placeholder`
-                                }
+                                src={product.image || `${review.id}-placeholder`}
                                 alt={product.name}
                                 className="w-full h-full object-cover"
                               />
@@ -915,8 +1052,49 @@ export default function ProductDetail() {
                             </div>
                           </div>
 
-                          <p className="font-poppins text-xs text-[#2a2a2a] leading-relaxed mt-4">
+                          {(review.photos.length > 0 || review.video_url) && (
+                            <div className="mt-3 rounded-lg border border-[#E8E2D5] bg-[#F5EFE0]/30 p-2">
+                              <div className={`grid gap-2 ${review.photos.length > 0 && review.video_url ? "grid-cols-2" : "grid-cols-1"}`}>
+                                {review.photos.length > 0 && (
+                                  <div className={`grid gap-2 ${review.video_url ? "grid-cols-1" : "grid-cols-2"}`}>
+                                    {review.photos.slice(0, 2).map((photo, index) => (
+                                      <button
+                                        key={`${review.id}-photo-${index}`}
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); setPreviewMedia({ type: "image", src: photo }); }}
+                                        className="block w-full cursor-pointer"
+                                      >
+                                        <img
+                                          src={photo}
+                                          alt={`Foto ulasan ${index + 1}`}
+                                          className="w-full h-24 object-cover rounded-md border border-[#E8E2D5] bg-[#EAE1D0]"
+                                        />
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
+                                {review.video_url && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => { e.stopPropagation(); setPreviewMedia({ type: "video", src: review.video_url! }); }}
+                                    className="block w-full cursor-pointer"
+                                  >
+                                    <video
+                                      preload="metadata"
+                                      src={review.video_url}
+                                      className="w-full h-24 object-cover rounded-md border border-[#E8E2D5] bg-[#EAE1D0] pointer-events-none"
+                                    />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          <p className="font-poppins text-xs text-[#2a2a2a] leading-relaxed mt-4 line-clamp-4">
                             {review.comment}
+                          </p>
+                          <p className="font-poppins text-[10px] text-[#5A121D] mt-2 underline underline-offset-2">
+                            Lihat ulasan lengkap
                           </p>
                         </div>
                       ))}
@@ -1060,6 +1238,146 @@ export default function ProductDetail() {
           </>
         )}
       </div>
+
+      <AnimatePresence>
+        {selectedReview && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 px-4 py-6"
+            onClick={() => setSelectedReview(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.2 }}
+              className="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border border-[#E8E2D5] bg-[#FFFBEF] p-5 sm:p-6 shadow-xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedReview(null)}
+                aria-label="Tutup"
+                className="absolute right-4 top-4 rounded-lg p-1.5 text-[#2a2a2a] transition hover:bg-[#F5EFE0] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+
+              <div className="pr-8">
+                <p className="font-poppins text-sm font-semibold text-[#5A121D]">
+                  {selectedReview.user_name}
+                </p>
+                <p className="font-poppins text-[10px] text-[#2a2a2a] mt-0.5">
+                  {formatReviewDate(selectedReview.created_at)}
+                </p>
+                {selectedReview.verified && (
+                  <p className="font-poppins text-[9px] text-[#1F5434] mt-0.5">
+                    Pembelian Terverifikasi
+                  </p>
+                )}
+                <div className="flex items-center gap-1 mt-2">
+                  <ReviewStars rating={selectedReview.rating} />
+                  <span className="font-poppins text-[10px] text-[#2a2a2a]">
+                    {selectedReview.rating},0
+                  </span>
+                </div>
+              </div>
+
+              <p className="font-poppins text-xs text-[#2a2a2a] leading-relaxed mt-4 whitespace-pre-line">
+                {selectedReview.comment}
+              </p>
+
+              {(selectedReview.photos.length > 0 || selectedReview.video_url) && (
+                <div className="mt-4 rounded-xl border border-[#E8E2D5] bg-[#F5EFE0]/30 p-3">
+                  <p className="font-poppins text-[9px] uppercase tracking-[0.15em] text-[#2a2a2a] mb-2">
+                    Media ulasan
+                  </p>
+                  <div className={`grid gap-3 ${selectedReview.photos.length > 0 && selectedReview.video_url ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+                    {selectedReview.photos.length > 0 && (
+                      <div className={`grid gap-2 ${selectedReview.video_url ? "grid-cols-2" : "grid-cols-3"}`}>
+                        {selectedReview.photos.map((photo, index) => (
+                          <button
+                            key={`${selectedReview.id}-photo-${index}`}
+                            type="button"
+                            onClick={() => setPreviewMedia({ type: "image", src: photo })}
+                            className="block w-full cursor-pointer"
+                          >
+                            <img
+                              src={photo}
+                              alt={`Foto ulasan ${index + 1}`}
+                              className="w-full h-40 sm:h-48 object-cover rounded-lg border border-[#E8E2D5] bg-[#EAE1D0]"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {selectedReview.video_url && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMedia({ type: "video", src: selectedReview.video_url! })}
+                        className="block w-full cursor-pointer"
+                      >
+                        <video
+                          preload="metadata"
+                          src={selectedReview.video_url}
+                          className="w-full h-40 sm:h-48 object-cover rounded-lg border border-[#E8E2D5] bg-[#EAE1D0] pointer-events-none"
+                        />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {selectedReview.admin_reply && (
+                <div className="mt-4 rounded-xl border border-[#E8E2D5] bg-[#F5EFE0]/60 p-4">
+                  <p className="font-poppins text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5A121D] mb-1">
+                    Balasan Toko
+                  </p>
+                  <p className="font-poppins text-xs text-[#2a2a2a] leading-relaxed whitespace-pre-line">
+                    {selectedReview.admin_reply}
+                  </p>
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {previewMedia && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/70 z-[70] flex items-center justify-center p-4"
+            onClick={() => setPreviewMedia(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.96, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.96, opacity: 0 }}
+              onClick={(event) => event.stopPropagation()}
+              className="relative max-w-4xl w-full max-h-[90vh] flex items-center justify-center"
+            >
+              <button
+                onClick={() => setPreviewMedia(null)}
+                className="absolute -top-10 right-0 w-8 h-8 rounded-lg flex items-center justify-center bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+              {previewMedia.type === "image" ? (
+                <img src={previewMedia.src} alt="Preview media ulasan" className="max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-xl" />
+              ) : (
+                <video controls autoPlay preload="metadata" src={previewMedia.src} className="max-w-full max-h-[85vh] w-auto h-auto rounded-xl bg-black" />
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

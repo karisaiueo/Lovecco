@@ -206,6 +206,8 @@ export default function AdminDashboard() {
 
   const t = dict[lang];
 
+  const LOW_STOCK_THRESHOLD = 30;
+
   const [activeMenu, setActiveMenu] = useState("inventory");
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -302,7 +304,7 @@ export default function AdminDashboard() {
   const totalProducts = products.length;
 
   const lowStockCount = products.filter(
-    (product) => product.stock > 0 && product.stock < 10,
+    (product) => product.stock > 0 && product.stock < LOW_STOCK_THRESHOLD,
   ).length;
 
   const outOfStockCount = products.filter(
@@ -585,7 +587,7 @@ export default function AdminDashboard() {
       );
     }
 
-    if (stock < 10) {
+    if (stock < LOW_STOCK_THRESHOLD) {
       return (
         <div className="flex items-center gap-2 text-[#B45309]">
           <span className="w-2 h-2 rounded-full bg-amber-500" />
@@ -1030,11 +1032,18 @@ export default function AdminDashboard() {
                         {/* TINGKAT STOK (status) */}
 
                         <td className="py-4 px-6">
-                          <div className="flex items-center gap-2">
-                            {stockBadge(item.stock)}
+                          {stockBadge(item.stock)}
+                        </td>
 
-                            <button
-                              type="button"
+                        {/* ACTION */}
+
+                        <td className="py-4 px-6 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            {/* TOGGLE ACTIVE / INACTIVE */}
+
+                            <motion.button
+                              whileHover={{ scale: 1.1 }}
+                              whileTap={{ scale: 0.9 }}
                               onClick={() => handleToggleStock(item)}
                               disabled={togglingId === item.id}
                               title={
@@ -1042,28 +1051,19 @@ export default function AdminDashboard() {
                                   ? t.deactivateLabel
                                   : t.activateLabel
                               }
-                              className={`p-2 rounded-lg border transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                              className={`p-1.5 border rounded-lg transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                                 item.is_active
-                                  ? "border-[#5A121D]/30 text-[#5A121D] hover:bg-[#D8B4B4]/30"
-                                  : "border-[#B4D8C2] bg-[#B4D8C2]/30 text-[#1F5434] hover:bg-[#B4D8C2]/50"
+                                  ? "bg-[#B4D8C2]/40 border-[#B4D8C2] text-[#1F5434] hover:bg-[#B4D8C2]/60"
+                                  : "bg-[#F5EFE0] border-[#E8E2D5] text-[#2a2a2a] hover:text-[#5A121D] hover:bg-[#D8B4B4]/30"
                               }`}
                             >
                               {togglingId === item.id ? (
-                                <Loader2
-                                  size={13}
-                                  className="animate-spin"
-                                />
+                                <Loader2 size={14} className="animate-spin" />
                               ) : (
-                                <Power size={13} />
+                                <Power size={14} />
                               )}
-                            </button>
-                          </div>
-                        </td>
+                            </motion.button>
 
-                        {/* ACTION */}
-
-                        <td className="py-4 px-6 text-right">
-                          <div className="flex items-center justify-end gap-2">
                             <motion.button
                               whileHover={{ scale: 1.1 }}
                               whileTap={{ scale: 0.9 }}

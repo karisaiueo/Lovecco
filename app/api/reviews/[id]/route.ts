@@ -67,13 +67,6 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       );
     }
 
-    if (!comment) {
-      return NextResponse.json(
-        { message: "Komentar ulasan tidak boleh kosong." },
-        { status: 400 }
-      );
-    }
-
     await pool.execute(
       `UPDATE reviews
        SET rating = ?, comment = ?, title = ?, edit_count = edit_count + 1

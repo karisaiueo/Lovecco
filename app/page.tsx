@@ -58,6 +58,7 @@ const dict = {
     loadingProducts: "Memuat produk...",
     floralFallback: "Aransemen bunga yang indah",
     addToCart: "+ Tambah ke Keranjang",
+    outOfStock: "Stok habis",
     theLoveccoWay: "Cara Lovecco",
     thoughtful: ["Penuh perhatian", "dari awal hingga akhir."],
     loveccoDesc:
@@ -116,6 +117,7 @@ const dict = {
     loadingProducts: "Loading products...",
     floralFallback: "Beautiful floral arrangement",
     addToCart: "+ Add To Cart",
+    outOfStock: "Out of stock",
     theLoveccoWay: "The Lovecco Way",
     thoughtful: ["Thoughtful from", "start to finish."],
     loveccoDesc:
@@ -360,11 +362,15 @@ function MainContent() {
     activeTab === "reviews" ? "detail" : activeTab;
 
   const handleAddCart = (product: ProductRow) => {
+    if (Number(product.stock ?? 0) <= 0) {
+      return;
+    }
+
     const cartItem = {
       cartId: `${product.id}-${Date.now()}`,
       id: product.id,
       name: product.name,
-      category: product.description ?? "",
+      category: product.short_description ?? product.description ?? "",
       price: Number(product.price ?? 0),
       quantity: 1,
       image: product.image_url ?? "",
@@ -804,7 +810,7 @@ function MainContent() {
                         className="min-w-[280px] sm:min-w-[300px] md:min-w-[320px] snap-start flex flex-col cursor-pointer group"
                       >
 
-                        <div className="w-full aspect-[0.9/1] bg-white overflow-hidden mb-4 border border-[#E8E2D5] shadow-sm rounded-[7px]">
+                        <div className="relative w-full aspect-[0.9/1] bg-white overflow-hidden mb-4 border border-[#E8E2D5] shadow-sm rounded-[7px]">
 
                           {product.image_url ? (
                             <img
@@ -816,6 +822,12 @@ function MainContent() {
                             <div className="w-full h-full flex items-center justify-center bg-[#EAE1D0] text-[#5A121D]/15">
                               <Flower2 size={46} strokeWidth={1} />
                             </div>
+                          )}
+
+                          {Number(product.stock ?? 0) <= 0 && (
+                            <span className="absolute left-3 top-3 rounded-full bg-[#991B1B] px-2.5 py-1 font-poppins text-[9px] font-semibold uppercase tracking-wider text-white shadow">
+                              {t.outOfStock}
+                            </span>
                           )}
 
                         </div>
@@ -856,6 +868,7 @@ function MainContent() {
                           variant="outline"
                           size="sm"
                           fullWidth
+                          disabled={Number(product.stock ?? 0) <= 0}
                           className="mt-4"
                           onClick={(e) => {
                             e.preventDefault();
@@ -863,7 +876,9 @@ function MainContent() {
                             handleAddCart(product);
                           }}
                         >
-                          {t.addToCart}
+                          {Number(product.stock ?? 0) <= 0
+                            ? t.outOfStock
+                            : t.addToCart}
                         </Button>
 
                       </div>

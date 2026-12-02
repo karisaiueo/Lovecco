@@ -36,6 +36,7 @@ interface AdminReview {
   product_image: string | null;
   order_code: string | null;
   photos: string[];
+  video_url: string | null;
 }
 
 interface ReviewStats {
@@ -93,6 +94,7 @@ export default function ReviewsPage() {
       verifiedBuyer: "Pembeli Terverifikasi",
       storeReply: "Balasan dari Toko:",
       purchased: "Dibeli",
+      reviewVideo: "Video Ulasan",
       replyPlaceholder: "Tulis balasan untuk pelanggan...",
       cancel: "Batal",
       send: "Kirim",
@@ -141,6 +143,7 @@ export default function ReviewsPage() {
       verifiedBuyer: "Verified Buyer",
       storeReply: "Reply from Store:",
       purchased: "Purchased",
+      reviewVideo: "Review Video",
       replyPlaceholder: "Write a reply for the customer...",
       cancel: "Cancel",
       send: "Send",
@@ -193,6 +196,8 @@ export default function ReviewsPage() {
   const [editRating, setEditRating] = useState(5);
   const [editTitle, setEditTitle] = useState("");
   const [editComment, setEditComment] = useState("");
+  const [detailReview, setDetailReview] = useState<AdminReview | null>(null);
+  const [previewMedia, setPreviewMedia] = useState<{ type: "image" | "video"; src: string } | null>(null);
 
   const loadReviews = async () => {
     setLoading(true);
@@ -462,7 +467,8 @@ export default function ReviewsPage() {
                   <motion.div 
                     key={item.id}
                     whileHover={{ y: -2 }}
-                    className="bg-[#F5EFE0]/40 border border-[#E8E2D5] rounded-2xl p-5 shadow-xs flex flex-col justify-between"
+                    onClick={() => setDetailReview(item)}
+                    className="bg-[#F5EFE0]/40 border border-[#E8E2D5] rounded-2xl p-5 shadow-xs flex flex-col justify-between cursor-pointer"
                   >
                     <div>
                       {/* Top Profile & Status */}
@@ -523,7 +529,7 @@ export default function ReviewsPage() {
                     <div>
                       {/* Product Tag */}
                       <div className="flex items-center gap-2.5 p-2 bg-[#F5EFE0]/80 border border-[#E8E2D5]/70 rounded-xl mb-4">
-                        <img src={item.product_image || item.photos[0] || PLACEHOLDER_IMG} alt={item.product_name} className="w-8 h-8 rounded-lg object-cover" />
+                        <img src={item.product_image || PLACEHOLDER_IMG} alt={item.product_name} className="w-8 h-8 rounded-lg object-cover" />
                         <div className="min-w-0">
                           <p className="text-[9px] text-[#2a2a2a] uppercase tracking-wider">{t.purchased}</p>
                           <p className="text-xs font-medium text-[#5A121D] truncate">{item.product_name}</p>
@@ -532,7 +538,10 @@ export default function ReviewsPage() {
 
                       {/* Kotak Input Balasan (Muncul saat tombol Reply diklik) */}
                       {replyingId === item.id ? (
-                        <div className="mb-3 p-3 bg-[#FFF] border border-[#E8E2D5] rounded-xl">
+                        <div
+                          className="mb-3 p-3 bg-[#FFF] border border-[#E8E2D5] rounded-xl"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <textarea
                             rows={2}
                             value={replyText}
@@ -560,7 +569,10 @@ export default function ReviewsPage() {
                       ) : null}
 
                       {/* Action Buttons */}
-                      <div className="flex items-center justify-between pt-3 border-t border-[#E8E2D5]">
+                      <div
+                        className="flex items-center justify-between pt-3 border-t border-[#E8E2D5]"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <button 
                           onClick={() => {
                             setReplyingId(item.id);
@@ -740,6 +752,183 @@ export default function ReviewsPage() {
                   {isBusy(editingReview.id) ? t.saving : t.saveChanges}
                 </button>
               </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Detail Ulasan Modal */}
+      <AnimatePresence>
+        {detailReview && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"
+            onClick={() => setDetailReview(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={(event) => event.stopPropagation()}
+              className="bg-[#FFFBEF] rounded-2xl p-6 w-full max-w-2xl max-h-[85vh] overflow-y-auto shadow-xl"
+            >
+              <div className="flex items-start justify-between gap-4 mb-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-[#EAE1D0] border border-[#E8E2D5] shrink-0 flex items-center justify-center">
+                    {detailReview.profile_image ? (
+                      <img src={detailReview.profile_image} alt={detailReview.user_name} className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="font-poppins text-xs font-semibold text-[#5A121D]">{getInitials(detailReview.user_name)}</span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-poppins text-sm font-semibold text-[#5A121D] truncate">{detailReview.user_name}</h3>
+                    <p className="text-[10px] text-[#2a2a2a]">
+                      {t.verifiedBuyer} {detailReview.order_code ? `• ${detailReview.order_code}` : ""} • <span className="font-medium text-[#5A121D]">{formatDate(detailReview.created_at, lang)}</span>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setDetailReview(null)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[#F5EFE0] transition cursor-pointer shrink-0"
+                  aria-label={t.cancel}
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2 mb-3">
+                <div className="flex items-center gap-1">
+                  {[...Array(5)].map((_, i) => (
+                    <Star
+                      key={i}
+                      size={13}
+                      className={i < detailReview.rating ? "text-[#C28E62] fill-[#C28E62]" : "text-[#E8E2D5]"}
+                    />
+                  ))}
+                </div>
+                <span className="text-[10px] text-[#2a2a2a]">{detailReview.rating}/5</span>
+                <span className={`ml-auto px-2 py-0.5 rounded-full text-[9px] font-medium ${
+                  detailReview.status === "published"
+                    ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                    : detailReview.status === "rejected"
+                    ? "bg-rose-100 text-rose-700 border border-rose-200"
+                    : "bg-amber-100 text-amber-800 border border-amber-200"
+                }`}>
+                  {t.statusLabels[detailReview.status] ?? detailReview.status}
+                </span>
+              </div>
+
+              {detailReview.title && (
+                <h4 className="text-sm font-semibold text-[#5A121D] mb-1">&ldquo;{detailReview.title}&rdquo;</h4>
+              )}
+              <p className="text-xs text-[#2a2a2a] leading-relaxed whitespace-pre-line">{detailReview.comment}</p>
+
+              {(detailReview.photos.length > 0 || detailReview.video_url) && (
+                <div className="mt-4 rounded-xl border border-[#E8E2D5] bg-[#F5EFE0]/30 p-3">
+                  <p className="text-[10px] font-medium text-[#5A121D] mb-2">{lang === "en" ? "Review Media" : "Media Ulasan"}</p>
+                  <div className={`grid gap-3 ${detailReview.photos.length > 0 && detailReview.video_url ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+                    {detailReview.photos.length > 0 && (
+                      <div>
+                        <p className="text-[10px] text-[#2a2a2a] mb-1.5">{lang === "en" ? "Photos" : "Foto"}</p>
+                        <div className={`grid gap-2 ${detailReview.video_url ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
+                          {detailReview.photos.map((photo, index) => (
+                            <button
+                              key={`${detailReview.id}-photo-${index}`}
+                              type="button"
+                              onClick={() => setPreviewMedia({ type: "image", src: photo })}
+                              className="block cursor-pointer"
+                            >
+                              <img
+                                src={photo}
+                                alt={`${lang === "en" ? "Review photo" : "Foto ulasan"} ${index + 1}`}
+                                className="w-full h-36 sm:h-44 object-cover rounded-lg border border-[#E8E2D5] bg-[#EAE1D0]"
+                              />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {detailReview.video_url && (
+                      <div>
+                        <p className="text-[10px] text-[#2a2a2a] mb-1.5">{t.reviewVideo}</p>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMedia({ type: "video", src: detailReview.video_url! })}
+                          className="block w-full cursor-pointer"
+                        >
+                          <video
+                            preload="metadata"
+                            src={detailReview.video_url}
+                            className="w-full h-36 sm:h-44 object-cover rounded-lg border border-[#E8E2D5] bg-[#EAE1D0] pointer-events-none"
+                          />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {detailReview.admin_reply && (
+                <div className="mt-4 p-3 bg-[#EFE9D9]/70 border-l-2 border-[#5A121D] rounded-r-xl">
+                  <p className="text-[10px] font-semibold text-[#5A121D] mb-0.5">{t.storeReply}</p>
+                  <p className="text-xs text-[#2a2a2a] italic whitespace-pre-line">{detailReview.admin_reply}</p>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2.5 p-2 bg-[#F5EFE0]/80 border border-[#E8E2D5]/70 rounded-xl mt-4">
+                <img src={detailReview.product_image || PLACEHOLDER_IMG} alt={detailReview.product_name} className="w-10 h-10 rounded-lg object-cover" />
+                <div className="min-w-0">
+                  <p className="text-[9px] text-[#2a2a2a] uppercase tracking-wider">{t.purchased}</p>
+                  <p className="text-xs font-medium text-[#5A121D] truncate">{detailReview.product_name}</p>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {previewMedia && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/70 z-[60] flex items-center justify-center p-4"
+            onClick={() => setPreviewMedia(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.96, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.96, opacity: 0 }}
+              onClick={(event) => event.stopPropagation()}
+              className="relative max-w-4xl w-full max-h-[90vh] flex items-center justify-center"
+            >
+              <button
+                onClick={() => setPreviewMedia(null)}
+                className="absolute -top-10 right-0 w-8 h-8 rounded-lg flex items-center justify-center bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+                aria-label="Tutup"
+              >
+                <X size={18} />
+              </button>
+              {previewMedia.type === "image" ? (
+                <img
+                  src={previewMedia.src}
+                  alt="Preview media ulasan"
+                  className="max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-xl"
+                />
+              ) : (
+                <video
+                  controls
+                  autoPlay
+                  preload="metadata"
+                  src={previewMedia.src}
+                  className="max-w-full max-h-[85vh] w-auto h-auto rounded-xl bg-black"
+                />
+              )}
             </motion.div>
           </motion.div>
         )}

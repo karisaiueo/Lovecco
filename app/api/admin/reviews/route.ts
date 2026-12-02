@@ -37,7 +37,7 @@ export async function GET(request: Request) {
 
     const [rows] = await pool.execute(
       `SELECT r.id, r.rating, r.title, r.comment, r.status, r.admin_reply,
-              r.admin_reply_at, r.created_at,
+              r.admin_reply_at, r.created_at, r.video_url,
               u.name AS user_name, u.profile_image,
               p.name AS product_name, p.image_url AS product_image,
               o.order_code
@@ -59,6 +59,7 @@ export async function GET(request: Request) {
       admin_reply: string | null;
       admin_reply_at: string | null;
       created_at: string;
+      video_url: string | null;
       user_name: string;
       profile_image: string | null;
       product_name: string;
@@ -100,6 +101,7 @@ export async function GET(request: Request) {
       product_image: r.product_image,
       order_code: r.order_code,
       photos: photosByReview.get(r.id) ?? [],
+      video_url: r.video_url ?? null,
     }));
 
     const [statsRows] = await pool.execute(

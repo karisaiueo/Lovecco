@@ -16,6 +16,10 @@ import {
 import Button from "../ui/Button";
 import { useLang } from "../../lib/lang";
 
+export const STORE_WHATSAPP_NUMBER = "6287910213456";
+export const STORE_WHATSAPP_DISPLAY = "+62 879-1021-3456";
+export const STORE_EMAIL = "hello@lovecco.com";
+
 interface InfoItemProps {
   number: string;
   label: string;
@@ -187,9 +191,8 @@ export default function Contact() {
   const { lang } = useLang();
   const t = dict[lang];
 
-  const whatsappNumber = "6287910213456";
   const whatsappMessage = encodeURIComponent(t.waMessage);
-  const whatsappLink = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
+  const whatsappLink = `https://wa.me/${STORE_WHATSAPP_NUMBER}?text=${whatsappMessage}`;
 
   // ===================== FORM MAIL =====================
   const [mailName, setMailName] = useState("");
@@ -292,7 +295,7 @@ export default function Contact() {
               icon={<MessageCircle size={18} className="text-[#5A121D]" />}
             >
               <ContactLink href={whatsappLink} external>
-                +62 879-1021-3456
+                {STORE_WHATSAPP_DISPLAY}
               </ContactLink>
             </InfoItem>
 
@@ -303,8 +306,8 @@ export default function Contact() {
               description={t.emailDesc}
               icon={<Mail size={18} className="text-[#5A121D]" />}
             >
-              <ContactLink href="mailto:hello@lovecco.com">
-                hello@lovecco.com
+              <ContactLink href={`mailto:${STORE_EMAIL}`}>
+                {STORE_EMAIL}
               </ContactLink>
             </InfoItem>
           </div>

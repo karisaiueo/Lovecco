@@ -16,6 +16,7 @@ import { useRouter, useParams } from "next/navigation";
 import Sidebar from "../../components/sidebar";
 import Navbar from "../../components/navbar";
 import { useLang } from "../../../lib/lang";
+import { ADMIN_STATUS_TRANSITIONS } from "../../../lib/order-status";
 
 interface Customization {
   size_name: string | null;
@@ -54,6 +55,9 @@ interface OrderDetail {
   order_code: string;
   status: string;
   status_label: string;
+  tracking_number: string | null;
+  confirmed_at: string | null;
+  confirmed_by_name: string | null;
   cancellation_reason: string | null;
   cancelled_by: string | null;
   cancelled_at: string | null;
@@ -68,6 +72,17 @@ interface OrderDetail {
   discount: number;
   total: number;
   notes: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  shipping_method: string | null;
+  shipping_service_label: string | null;
+  shipping_distance_meters: number | null;
+  shipping_duration_seconds: number | null;
+  shipping_eta_label: string | null;
+  shipping_eta_date: string | null;
+  shipping_zone_label: string | null;
+  shipping_province: string | null;
+  shipping_weight_grams: number | null;
   created_at: string;
   updated_at: string;
   user: { id: string; name: string; email: string } | null;
@@ -82,18 +97,15 @@ interface OrderDetail {
   status_history: StatusHistory[];
 }
 
-const TRANSITION_KEYS: Record<string, string[]> = {
-  pending: ["processing", "cancelled"],
-  processing: ["shipped", "cancelled"],
-  shipped: ["delivered"],
-  delivered: [],
-  cancelled: [],
-};
+const TRANSITION_KEYS = ADMIN_STATUS_TRANSITIONS;
 
 const STATUS_BADGE: Record<string, string> = {
   pending: "bg-amber-100/80 border-amber-300 text-amber-800",
+  paid: "bg-sky-100/80 border-sky-300 text-sky-800",
   processing: "bg-[#D8B4B4]/60 border-[#D8B4B4] text-[#5A121D]",
+  packing: "bg-[#E4C89A]/60 border-[#E4C89A] text-[#694713]",
   shipped: "bg-emerald-100/70 border-emerald-300 text-emerald-800",
+  arrived: "bg-violet-100/70 border-violet-300 text-violet-800",
   delivered: "bg-stone-200/80 border-stone-300 text-stone-700",
   cancelled: "bg-red-100/80 border-red-200 text-red-700",
 };
@@ -113,11 +125,14 @@ export default function OrderDetailPage() {
       deleteButton: "Hapus",
       changeStatus: "Ubah Status:",
       transitions: {
-        "pending:processing": "Proses ke Dikemas",
+        "pending:paid": "Tandai Pembayaran Berhasil",
         "pending:cancelled": "Batalkan Pesanan",
-        "processing:shipped": "Tandai Dikirim",
+        "paid:processing": "Proses Pesanan",
+        "paid:cancelled": "Batalkan Pesanan",
+        "processing:packing": "Kemas Pesanan",
         "processing:cancelled": "Batalkan Pesanan",
-        "shipped:delivered": "Tandai Selesai",
+        "packing:shipped": "Tandai Dikirim",
+        "shipped:arrived": "Tandai Sampai Tujuan",
       } as Record<string, string>,
       itemsTitle: (n: number) => `Items (${n})`,
       qtyLine: (q: number, price: string) => `Qty: ${q} × ${price}`,
@@ -133,6 +148,14 @@ export default function OrderDetailPage() {
       addressField: "Alamat",
       cityField: "Kota",
       postalCodeField: "Kode Pos",
+      coordinatesField: "Koordinat",
+      shippingServiceField: "Layanan Pengiriman",
+      shippingEtaField: "Estimasi Tiba",
+      shippingDistanceField: "Jarak Tempuh",
+      shippingZoneField: "Zona",
+      shippingProvinceField: "Provinsi",
+      shippingWeightField: "Berat Total",
+      deliveryNotesField: "Catatan Pengiriman",
       buyerAccount: "Akun pemesan:",
       notesField: "Catatan",
       paymentTitle: "Pembayaran",
@@ -144,9 +167,12 @@ export default function OrderDetailPage() {
       discountField: "Diskon",
       totalField: "Total",
       statusLabels: {
-        pending: "Menunggu Proses",
-        processing: "Dikemas",
+        pending: "Menunggu Pembayaran",
+        paid: "Pembayaran Berhasil",
+        processing: "Sedang Diproses",
+        packing: "Sedang Dikemas",
         shipped: "Dikirim",
+        arrived: "Sampai Tujuan / Menunggu Konfirmasi Penerimaan",
         delivered: "Selesai",
         cancelled: "Dibatalkan",
       } as Record<string, string>,
@@ -165,6 +191,17 @@ export default function OrderDetailPage() {
       cancelledByLabel: "Oleh",
       errorUpdateStatus: "Gagal memperbarui status.",
       errorLoadDetail: "Gagal mengambil detail pesanan.",
+      trackingTitle: "Nomor Resi",
+      trackingPlaceholder: "Masukkan nomor resi pengiriman",
+      saveTracking: "Simpan Resi",
+      savingTracking: "Menyimpan...",
+      trackingSaved: "Nomor resi berhasil disimpan.",
+      errorSaveTracking: "Gagal menyimpan nomor resi.",
+      confirmedTitle: "Konfirmasi Penerimaan",
+      confirmedAt: "Dikonfirmasi pada",
+      confirmedBy: "Dikonfirmasi oleh",
+      awaitingConfirmation:
+        "Menunggu pembeli mengonfirmasi bahwa pesanan sudah diterima.",
       deleteTitle: "Hapus Pesanan?",
       deleteBody: (code: string) =>
         `Pesanan ${code} akan dihapus permanen beserta item, pembayaran, dan riwayatnya. Tindakan ini tidak dapat dibatalkan.`,
@@ -181,11 +218,14 @@ export default function OrderDetailPage() {
       deleteButton: "Delete",
       changeStatus: "Change Status:",
       transitions: {
-        "pending:processing": "Move to Preparing",
+        "pending:paid": "Mark Payment Successful",
         "pending:cancelled": "Cancel Order",
-        "processing:shipped": "Mark Shipped",
+        "paid:processing": "Process Order",
+        "paid:cancelled": "Cancel Order",
+        "processing:packing": "Pack Order",
         "processing:cancelled": "Cancel Order",
-        "shipped:delivered": "Mark Completed",
+        "packing:shipped": "Mark Shipped",
+        "shipped:arrived": "Mark Arrived",
       } as Record<string, string>,
       itemsTitle: (n: number) => `Items (${n})`,
       qtyLine: (q: number, price: string) => `Qty: ${q} × ${price}`,
@@ -201,6 +241,14 @@ export default function OrderDetailPage() {
       addressField: "Address",
       cityField: "City",
       postalCodeField: "Postal Code",
+      coordinatesField: "Coordinates",
+      shippingServiceField: "Shipping Service",
+      shippingEtaField: "Estimated Arrival",
+      shippingDistanceField: "Distance",
+      shippingZoneField: "Zone",
+      shippingProvinceField: "Province",
+      shippingWeightField: "Total Weight",
+      deliveryNotesField: "Delivery Notes",
       buyerAccount: "Ordered by:",
       notesField: "Notes",
       paymentTitle: "Payment",
@@ -212,9 +260,12 @@ export default function OrderDetailPage() {
       discountField: "Discount",
       totalField: "Total",
       statusLabels: {
-        pending: "Awaiting Processing",
-        processing: "Preparing",
+        pending: "Awaiting Payment",
+        paid: "Payment Successful",
+        processing: "Processing",
+        packing: "Packing",
         shipped: "Shipped",
+        arrived: "Arrived / Awaiting Confirmation",
         delivered: "Completed",
         cancelled: "Cancelled",
       } as Record<string, string>,
@@ -233,6 +284,17 @@ export default function OrderDetailPage() {
       cancelledByLabel: "By",
       errorUpdateStatus: "Failed to update status.",
       errorLoadDetail: "Failed to load order details.",
+      trackingTitle: "Tracking Number",
+      trackingPlaceholder: "Enter the shipment tracking number",
+      saveTracking: "Save Tracking",
+      savingTracking: "Saving...",
+      trackingSaved: "Tracking number saved successfully.",
+      errorSaveTracking: "Failed to save tracking number.",
+      confirmedTitle: "Delivery Confirmation",
+      confirmedAt: "Confirmed on",
+      confirmedBy: "Confirmed by",
+      awaitingConfirmation:
+        "Waiting for the customer to confirm the order has been received.",
       deleteTitle: "Delete Order?",
       deleteBody: (code: string) =>
         `Order ${code} will be permanently deleted along with its items, payment, and history. This action cannot be undone.`,
@@ -273,6 +335,7 @@ export default function OrderDetailPage() {
       }
 
       setOrder(data.data ?? null);
+
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -319,6 +382,8 @@ export default function OrderDetailPage() {
       setUpdating(null);
     }
   };
+
+
 
   const handleDelete = async () => {
     if (!order || deleting) return;
@@ -371,6 +436,22 @@ export default function OrderDetailPage() {
       minimumFractionDigits: 0,
     }).format(value || 0);
 
+  const formatDistance = (value: number | null) => {
+    if (value == null) return "-";
+    if (value < 1000) return `${value} m`;
+    return `${new Intl.NumberFormat(lang === "id" ? "id-ID" : "en-US", {
+      maximumFractionDigits: 1,
+    }).format(value / 1000)} km`;
+  };
+
+  const formatWeight = (value: number | null) => {
+    if (value == null) return "-";
+    if (value < 1000) return `${value} g`;
+    return `${new Intl.NumberFormat(lang === "id" ? "id-ID" : "en-US", {
+      maximumFractionDigits: 2,
+    }).format(value / 1000)} kg`;
+  };
+
   const statusLabel = (key: string, fallback: string) =>
     t.statusLabels[key] ?? fallback;
 
@@ -402,7 +483,14 @@ export default function OrderDetailPage() {
     );
   }
 
-  const allowedTransitionKeys = TRANSITION_KEYS[order.status] ?? [];
+  const allowedTransitionKeys = (TRANSITION_KEYS[order.status] ?? []).filter(
+    (key) =>
+      !(
+        key === "cancelled" &&
+        order.status === "paid" &&
+        order.payment?.payment_method === "qris"
+      )
+  );
 
   return (
     <div className="min-h-screen bg-[#FFFBEF] text-[#5A121D] font-poppins flex flex-col md:flex-row overflow-hidden">
@@ -587,7 +675,7 @@ export default function OrderDetailPage() {
                         )}
 
                         {cust?.card_enabled && cust.card_message && (
-                          <p className="text-[10px] italic text-[#2a2a2a] mt-2 bg-[#F5EFE0]/60 rounded-lg p-2">
+                          <p className="text-[10px] italic text-[#2a2a2a] mt-2 bg-[#F5EFE0]/60 rounded-lg p-2 whitespace-pre-line">
                             {t.cardMessage(cust.card_message)}
                           </p>
                         )}
@@ -703,6 +791,83 @@ export default function OrderDetailPage() {
                     </div>
                   </div>
 
+                  {order.latitude != null && order.longitude != null && (
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-[#2a2a2a]/70 mb-0.5">
+                        {t.coordinatesField}
+                      </p>
+                      <p className="font-medium text-[#5A121D]">
+                        {Number(order.latitude).toFixed(6)},{" "}
+                        {Number(order.longitude).toFixed(6)}
+                      </p>
+                    </div>
+                  )}
+
+                  {(order.shipping_service_label ||
+                    order.shipping_method ||
+                    order.shipping_eta_label ||
+                    order.shipping_distance_meters != null) && (
+                    <div className="pt-3 border-t border-[#E8E2D5] space-y-2">
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-[#2a2a2a]/70 mb-0.5">
+                          {t.shippingServiceField}
+                        </p>
+                        <p className="font-medium text-[#5A121D]">
+                          {order.shipping_service_label ??
+                            order.shipping_method ??
+                            "-"}
+                        </p>
+                      </div>
+
+                      <div className="flex gap-4">
+                        <div className="flex-1">
+                          <p className="text-[10px] uppercase tracking-wider text-[#2a2a2a]/70 mb-0.5">
+                            {t.shippingEtaField}
+                          </p>
+                          <p className="font-medium text-[#5A121D]">
+                            {order.shipping_eta_label ?? "-"}
+                          </p>
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-[10px] uppercase tracking-wider text-[#2a2a2a]/70 mb-0.5">
+                            {t.shippingDistanceField}
+                          </p>
+                          <p className="font-medium text-[#5A121D]">
+                            {formatDistance(order.shipping_distance_meters)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex gap-4">
+                        <div className="flex-1">
+                          <p className="text-[10px] uppercase tracking-wider text-[#2a2a2a]/70 mb-0.5">
+                            {t.shippingZoneField}
+                          </p>
+                          <p className="font-medium text-[#5A121D]">
+                            {order.shipping_zone_label ?? "-"}
+                          </p>
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-[10px] uppercase tracking-wider text-[#2a2a2a]/70 mb-0.5">
+                            {t.shippingWeightField}
+                          </p>
+                          <p className="font-medium text-[#5A121D]">
+                            {formatWeight(order.shipping_weight_grams)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-[#2a2a2a]/70 mb-0.5">
+                          {t.shippingProvinceField}
+                        </p>
+                        <p className="font-medium text-[#5A121D]">
+                          {order.shipping_province ?? "-"}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   {order.user && (
                     <div className="pt-3 border-t border-[#E8E2D5]">
                       <div className="flex items-center gap-2">
@@ -719,7 +884,10 @@ export default function OrderDetailPage() {
                   {order.notes && (
                     <div className="pt-3 border-t border-[#E8E2D5]">
                       <p className="text-[10px] uppercase tracking-wider text-[#2a2a2a]/70 mb-0.5">
-                        {t.notesField}
+                        {order.shipping_service_label ||
+                        order.shipping_method
+                          ? t.deliveryNotesField
+                          : t.notesField}
                       </p>
                       <p>{order.notes}</p>
                     </div>

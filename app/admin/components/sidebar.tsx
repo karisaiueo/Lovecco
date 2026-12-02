@@ -14,6 +14,7 @@ import {
   UserRound,
   BarChart3,
   LayoutDashboard,
+  BadgePercent,
   LucideIcon,
   Menu,
   X,
@@ -66,6 +67,12 @@ const MAIN_MENU_AFTER_FORMS: MenuItem[] = [
     label: "Orders",
     path: "/admin/orders",
     icon: ShoppingBag,
+  },
+  {
+    id: "discounts",
+    label: "Diskon",
+    path: "/admin/discounts",
+    icon: BadgePercent,
   },
   {
     id: "management",

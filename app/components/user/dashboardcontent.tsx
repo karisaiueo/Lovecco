@@ -13,6 +13,7 @@ interface DashboardContentProps {
 interface UserOrderItem {
   product_name: string;
   product_id: string | null;
+  image_url?: string | null;
 }
 
 interface UserOrder {
@@ -126,7 +127,8 @@ export default function DashboardContent({
     date: formatDate(order.created_at),
     price: formatIDR(order.total),
     image:
-      "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&q=80&w=300",
+      order.items[0]?.image_url ||
+      "https://i.pinimg.com/736x/4b/ae/27/4bae27ceae3d189d6dc78b00647d99c3.jpg",
   }));
 
   return (

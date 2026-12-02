@@ -2,24 +2,15 @@ import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { pool } from "../../../../../lib/db";
 import { getSessionUser } from "../../../../../lib/session";
+import {
+  ADMIN_STATUS_TRANSITIONS,
+  isOrderStatus,
+  ORDER_STATUS_DESCRIPTIONS,
+} from "../../../../../lib/order-status";
 
-const VALID_STATUSES = ["pending", "processing", "shipped", "delivered", "cancelled"];
+const TRANSITIONS = ADMIN_STATUS_TRANSITIONS;
 
-const TRANSITIONS: Record<string, string[]> = {
-  pending: ["processing", "cancelled"],
-  processing: ["shipped", "cancelled"],
-  shipped: ["delivered"],
-  delivered: [],
-  cancelled: [],
-};
-
-const STATUS_DESCRIPTIONS: Record<string, string> = {
-  pending: "Pesanan diterima, menunggu diproses.",
-  processing: "Pesanan sedang dikemas.",
-  shipped: "Pesanan sedang dikirim.",
-  delivered: "Pesanan telah selesai dikirim.",
-  cancelled: "Pesanan dibatalkan.",
-};
+const STATUS_DESCRIPTIONS = ORDER_STATUS_DESCRIPTIONS;
 
 // Notifikasi untuk pembeli (bilingual) saat status pesanan berubah.
 const NOTIFICATION_MESSAGES: Record<
@@ -27,20 +18,32 @@ const NOTIFICATION_MESSAGES: Record<
   { id: string; en: string }
 > = {
   pending: {
-    id: "Pesanan diterima, menunggu diproses.",
-    en: "Your order has been received and is awaiting processing.",
+    id: "Pesanan dibuat, menunggu pembayaran.",
+    en: "Your order has been created and is awaiting payment.",
+  },
+  paid: {
+    id: "Pembayaran pesanan Anda telah berhasil.",
+    en: "Your order payment was successful.",
   },
   processing: {
-    id: "Pesanan Anda sekarang sedang dikemas.",
-    en: "Your order is now being packed.",
+    id: "Pesanan Anda sekarang sedang diproses.",
+    en: "Your order is now being processed.",
+  },
+  packing: {
+    id: "Pesanan Anda sedang dikemas oleh florist.",
+    en: "Your order is being packed by the florist.",
   },
   shipped: {
     id: "Pesanan Anda sekarang sedang dikirim.",
     en: "Your order is now being shipped.",
   },
+  arrived: {
+    id: "Pesanan Anda sudah sampai. Silakan konfirmasi bahwa pesanan sudah diterima.",
+    en: "Your order has arrived. Please confirm that you have received it.",
+  },
   delivered: {
-    id: "Pesanan Anda telah selesai dikirim.",
-    en: "Your order has been delivered.",
+    id: "Pesanan Anda telah selesai.",
+    en: "Your order has been completed.",
   },
   cancelled: {
     id: "Pesanan Anda telah dibatalkan.",
@@ -70,7 +73,11 @@ export async function PUT(
     const { id } = await params;
 
     const [orderRows] = await pool.execute(
-      `SELECT id, order_code, status, user_id FROM orders WHERE id = ? LIMIT 1`,
+      `SELECT o.id, o.order_code, o.status, o.user_id, p.payment_method
+       FROM orders o
+       LEFT JOIN payments p ON p.order_id = o.id
+       WHERE o.id = ?
+       LIMIT 1`,
       [id]
     );
 
@@ -86,7 +93,7 @@ export async function PUT(
     const body = await request.json();
     const newStatus = String(body.status ?? "").toLowerCase();
 
-    if (!VALID_STATUSES.includes(newStatus)) {
+    if (!isOrderStatus(newStatus)) {
       return NextResponse.json(
         { message: "Status tidak valid." },
         { status: 400 }
@@ -106,6 +113,20 @@ export async function PUT(
       return NextResponse.json(
         {
           message: `Tidak dapat mengubah status dari "${order.status}" menjadi "${newStatus}".`,
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      newStatus === "cancelled" &&
+      order.status === "paid" &&
+      order.payment_method === "qris"
+    ) {
+      return NextResponse.json(
+        {
+          message:
+            "Pesanan QRIS yang sudah dibayar tidak dapat dibatalkan.",
         },
         { status: 400 }
       );
@@ -137,7 +158,7 @@ export async function PUT(
       );
     }
 
-    if (newStatus === "delivered") {
+    if (newStatus === "paid" || newStatus === "delivered") {
       await connection.execute(
         `UPDATE payments SET payment_status = 'paid', paid_at = COALESCE(paid_at, NOW()), updated_at = NOW() WHERE order_id = ?`,
         [id]

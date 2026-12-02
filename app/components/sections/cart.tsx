@@ -14,6 +14,8 @@ import {
 
 import { useRouter } from "next/navigation";
 
+import Swal from "sweetalert2";
+
 import { useLang } from "../../lib/lang";
 
 interface Product {
@@ -118,6 +120,12 @@ export default function Cart() {
       itemsTitle: "Item Anda",
       itemsSub: "Detail custom yang kamu pilih ikut tersimpan di pesanan.",
       removeItem: "Hapus item",
+      removeConfirmTitle: "Hapus item dari keranjang?",
+      removeConfirmText:
+        "Item yang dihapus tidak akan tersimpan di pesananmu. Kamu bisa menambahkannya lagi kapan saja.",
+      removeConfirmYes: "Ya, hapus",
+      removeConfirmNo: "Batal",
+      removeSuccess: "Item dihapus dari keranjang.",
       sizeLabel: "Ukuran",
       stalks: "tangkai",
       colorLabel: "Warna",
@@ -127,8 +135,9 @@ export default function Cart() {
       wrapValue: "Termasuk",
       cardMessageLabel: "Pesan Kartu",
       notesLabel: "Catatan",
-      decreaseQuantity: "Kurangi jumlah",
-      increaseQuantity: "Tambah jumlah",
+      decreaseQuantity: "Kurangi jumlah buket",
+      increaseQuantity: "Tambah jumlah buket",
+      quantityLabel: "Jumlah Buket",
       orderTitle: "Pesanan Anda",
       orderSub: "Ringkasan keranjang.",
       qty: "Jml",
@@ -145,6 +154,12 @@ export default function Cart() {
       itemsTitle: "Your Items",
       itemsSub: "Your selected custom details are saved in the order.",
       removeItem: "Remove item",
+      removeConfirmTitle: "Remove this item from the basket?",
+      removeConfirmText:
+        "Removed items will not be saved in your order. You can add them again anytime.",
+      removeConfirmYes: "Yes, remove",
+      removeConfirmNo: "Cancel",
+      removeSuccess: "Item removed from the basket.",
       sizeLabel: "Size",
       stalks: "stalks",
       colorLabel: "Color",
@@ -154,8 +169,9 @@ export default function Cart() {
       wrapValue: "Included",
       cardMessageLabel: "Card Message",
       notesLabel: "Notes",
-      decreaseQuantity: "Decrease quantity",
-      increaseQuantity: "Increase quantity",
+      decreaseQuantity: "Decrease bouquet quantity",
+      increaseQuantity: "Increase bouquet quantity",
+      quantityLabel: "Bouquet Quantity",
       orderTitle: "Your Order",
       orderSub: "Cart summary.",
       qty: "Qty",
@@ -174,39 +190,71 @@ export default function Cart() {
   useEffect(() => {
     const savedCart = localStorage.getItem("lovecco-cart");
 
-    if (savedCart) {
-      try {
-        const parsed = JSON.parse(savedCart);
+    const load = async () => {
+      let valid: CartItem[] = [];
 
-        const valid = Array.isArray(parsed)
-          ? parsed
-              .filter(
-                (item): item is CartItem =>
-                  item &&
-                  typeof item.cartId === "string" &&
-                  typeof item.price === "number" &&
-                  typeof item.readyForm === "object" &&
-                  item.readyForm !== null,
-              )
-              .map((item) => {
-                const product = PRODUCTS.find(
-                  (product) => product.id === item.id,
-                );
+      if (savedCart) {
+        try {
+          const parsed = JSON.parse(savedCart);
 
-                return {
-                  ...item,
-                  image: item.image || product?.image || "",
-                };
-              })
-          : [];
+          valid = Array.isArray(parsed)
+            ? parsed
+                .filter(
+                  (item): item is CartItem =>
+                    item &&
+                    typeof item.cartId === "string" &&
+                    typeof item.price === "number" &&
+                    typeof item.readyForm === "object" &&
+                    item.readyForm !== null,
+                )
+                .map((item) => {
+                  const product = PRODUCTS.find(
+                    (p) => String(p.id) === String(item.id),
+                  );
 
-        setCartItems(valid);
-      } catch {
-        setCartItems([]);
+                  return {
+                    ...item,
+                    image: item.image || product?.image || "",
+                  };
+                })
+            : [];
+        } catch {
+          valid = [];
+        }
       }
-    }
 
-    setMounted(true);
+      setCartItems(valid);
+      setMounted(true);
+
+      if (valid.length === 0) return;
+
+      try {
+        const res = await fetch("/api/products", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        const products = Array.isArray(json?.data) ? json.data : [];
+        const shortById = new Map<string, string>();
+
+        for (const p of products) {
+          const id = String(p?.id ?? "");
+          const shortDesc = String(p?.short_description ?? "").trim();
+          if (id && shortDesc) shortById.set(id, shortDesc);
+        }
+
+        if (shortById.size === 0) return;
+
+        setCartItems((current) =>
+          current.map((item) => {
+            const shortDesc = shortById.get(String(item.id));
+            return shortDesc ? { ...item, category: shortDesc } : item;
+          }),
+        );
+      } catch {
+        // Keep local cart as-is if refresh fails.
+      }
+    };
+
+    void load();
   }, []);
 
   /* ======================================================
@@ -242,29 +290,76 @@ export default function Cart() {
   );
 
   /* ======================================================
-     UPDATE QUANTITY
+     REMOVE ITEM (konfirmasi dulu sebelum dihapus)
   ====================================================== */
-  const updateQuantity = (cartId: string, delta: number) => {
+  const requestRemoveItem = async (item: CartItem) => {
+    const result = await Swal.fire({
+      title: t.removeConfirmTitle,
+      text: `“${item.name}” — ${t.removeConfirmText}`,
+      icon: "warning",
+      iconColor: "#B4763A",
+      showCancelButton: true,
+      confirmButtonText: t.removeConfirmYes,
+      cancelButtonText: t.removeConfirmNo,
+      reverseButtons: true,
+      focusCancel: true,
+      customClass: {
+        popup: "lovecco-swal-popup",
+        title: "lovecco-swal-title",
+        htmlContainer: "lovecco-swal-text",
+        confirmButton: "lovecco-swal-confirm",
+        cancelButton: "lovecco-swal-cancel",
+      },
+    });
+
+    if (!result.isConfirmed) return;
+
     setCartItems((prev) =>
-      prev
-        .map((item) =>
-          item.cartId === cartId
-            ? {
-                ...item,
-                quantity: item.quantity + delta,
-              }
-            : item,
-        )
-        .filter((item) => item.quantity > 0),
+      prev.filter((entry) => entry.cartId !== item.cartId),
     );
+
+    await Swal.fire({
+      toast: true,
+      position: "top-end",
+      icon: "success",
+      iconColor: "#5A121D",
+      title: t.removeSuccess,
+      showConfirmButton: false,
+      timer: 1800,
+      timerProgressBar: true,
+      customClass: {
+        popup: "lovecco-swal-toast",
+        title: "lovecco-swal-toast-title",
+        timerProgressBar: "lovecco-swal-toast-progress",
+      },
+    });
   };
 
   /* ======================================================
-     REMOVE ITEM
+     UPDATE QUANTITY
   ====================================================== */
-  const removeItem = (cartId: string) => {
+  const updateQuantity = (cartId: string, delta: number) => {
+    const target = cartItems.find((item) => item.cartId === cartId);
+
+    if (!target) return;
+
+    const nextQuantity = target.quantity + delta;
+
+    // Mengurangi sampai 0 berarti menghapus item, jadi tetap minta konfirmasi.
+    if (nextQuantity < 1) {
+      void requestRemoveItem(target);
+      return;
+    }
+
     setCartItems((prev) =>
-      prev.filter((item) => item.cartId !== cartId),
+      prev.map((item) =>
+        item.cartId === cartId
+          ? {
+              ...item,
+              quantity: nextQuantity,
+            }
+          : item,
+      ),
     );
   };
 
@@ -373,10 +468,11 @@ export default function Cart() {
                             <button
                               type="button"
                               onClick={() =>
-                                removeItem(item.cartId)
+                                void requestRemoveItem(item)
                               }
                               className="text-[#2a2a2a]/60 hover:text-[#7A1D1D] transition cursor-pointer"
                               aria-label={t.removeItem}
+                              title={t.removeItem}
                             >
                               <X size={17} />
                             </button>
@@ -386,7 +482,7 @@ export default function Cart() {
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
                             <div className="bg-[#F5EFE0]/60 rounded-xl p-3">
                               <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">{t.sizeLabel}</p>
-                              <p className="font-poppins text-[10px] text-[#5A121D]">{item.readyForm?.size || `${item.quantity} ${t.stalks}`}</p>
+                              <p className="font-poppins text-[10px] text-[#5A121D]">{item.readyForm?.size || "-"}</p>
                             </div>
                             <div className="bg-[#F5EFE0]/60 rounded-xl p-3">
                               <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">{t.colorLabel}</p>
@@ -430,39 +526,45 @@ export default function Cart() {
                           )}
 
                           {/* QUANTITY + TOTAL */}
-                          <div className="flex flex-wrap items-center justify-between gap-4 mt-4">
-                            <div className="flex items-center border border-[#5A121D]/30 rounded-xl bg-[#FFFBEF] overflow-hidden">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateQuantity(
-                                    item.cartId,
-                                    -1,
-                                  )
-                                }
-                                className="p-2 hover:bg-[#5A121D]/10 text-[#5A121D] transition cursor-pointer"
-                                aria-label={t.decreaseQuantity}
-                              >
-                                <Minus size={12} />
-                              </button>
+                          <div className="flex flex-wrap items-end justify-between gap-4 mt-4">
+                            <div>
+                              <p className="font-poppins text-[9px] uppercase tracking-wider text-[#2a2a2a] mb-1">
+                                {t.quantityLabel}
+                              </p>
 
-                              <span className="px-4 text-xs font-semibold text-[#5A121D]">
-                                {item.quantity}
-                              </span>
+                              <div className="flex items-center border border-[#5A121D]/30 rounded-xl bg-[#FFFBEF] overflow-hidden">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateQuantity(
+                                      item.cartId,
+                                      -1,
+                                    )
+                                  }
+                                  className="p-2 hover:bg-[#5A121D]/10 text-[#5A121D] transition cursor-pointer"
+                                  aria-label={t.decreaseQuantity}
+                                >
+                                  <Minus size={12} />
+                                </button>
 
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateQuantity(
-                                    item.cartId,
-                                    1,
-                                  )
-                                }
-                                className="p-2 hover:bg-[#5A121D]/10 text-[#5A121D] transition cursor-pointer"
-                                aria-label={t.increaseQuantity}
-                              >
-                                <Plus size={12} />
-                              </button>
+                                <span className="px-4 text-xs font-semibold text-[#5A121D]">
+                                  {item.quantity}
+                                </span>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateQuantity(
+                                      item.cartId,
+                                      1,
+                                    )
+                                  }
+                                  className="p-2 hover:bg-[#5A121D]/10 text-[#5A121D] transition cursor-pointer"
+                                  aria-label={t.increaseQuantity}
+                                >
+                                  <Plus size={12} />
+                                </button>
+                              </div>
                             </div>
 
                             <p className="font-poppins text-sm font-semibold text-[#5A121D]">

@@ -18,7 +18,9 @@ export async function GET() {
     }
 
     const [rows] = await pool.execute(
-      `SELECT r.id, r.rating, r.comment, r.status,
+      `SELECT r.id, r.order_id, r.order_item_id,
+              COALESCE(oi.product_id, r.product_id) AS product_id,
+              r.rating, r.comment, r.status, r.video_url,
               r.created_at, r.updated_at, r.edit_count,
               p.name AS product_name, p.image_url AS product_image
        FROM reviews r
@@ -31,9 +33,13 @@ export async function GET() {
 
     const reviews = rows as {
       id: string;
+      order_id: string | null;
+      order_item_id: string | null;
+      product_id: string | null;
       rating: number;
       comment: string | null;
       status: string;
+      video_url: string | null;
       created_at: string;
       updated_at: string;
       edit_count: number;
@@ -62,6 +68,9 @@ export async function GET() {
 
     const data = reviews.map((r) => ({
       id: r.id,
+      order_id: r.order_id ?? null,
+      order_item_id: r.order_item_id ?? null,
+      product_id: r.product_id ?? null,
       product_name: r.product_name || "Produk",
       image_url: r.product_image || "",
       rating: r.rating,
@@ -69,16 +78,16 @@ export async function GET() {
       date: r.created_at,
       status: r.status,
       photo_url: photosByReview.get(r.id) ?? null,
+      video_url: r.video_url ?? null,
       canEdit: Number(r.edit_count) < 1,
       edit_count: Number(r.edit_count),
     }));
 
     return NextResponse.json({ data });
-  } catch (error: any) {
+  } catch (error) {
     console.error("GET /api/user/reviews error:", error);
-    return NextResponse.json(
-      { message: error?.message || "Gagal mengambil ulasan." },
-      { status: 500 }
-    );
+    const message =
+      error instanceof Error ? error.message : "Gagal mengambil ulasan.";
+    return NextResponse.json({ message }, { status: 500 });
   }
 }

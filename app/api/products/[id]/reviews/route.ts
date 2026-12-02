@@ -22,7 +22,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
     const [rows] = await pool.execute(
       `SELECT r.id, r.rating, r.title, r.comment, r.admin_reply, r.admin_reply_at,
-              r.created_at, r.order_item_id,
+              r.created_at, r.order_item_id, r.verified_purchase, r.video_url,
               u.name AS user_name, u.profile_image AS user_image,
               oic.size_name, oic.flower_name, oic.color_name, oic.card_enabled
        FROM reviews r
@@ -48,6 +48,8 @@ export async function GET(_request: Request, { params }: RouteContext) {
       flower_name: string | null;
       color_name: string | null;
       card_enabled: number;
+      verified_purchase: number;
+      video_url: string | null;
     }[];
 
     const reviewIds = reviews.map((r) => r.id);
@@ -83,7 +85,9 @@ export async function GET(_request: Request, { params }: RouteContext) {
       flower: r.flower_name,
       color: r.color_name,
       card: r.card_enabled ? "Gunakan Card" : "Tanpa Card",
+      verified_purchase: Boolean(r.verified_purchase),
       photos: photosByReview.get(r.id) ?? [],
+      video_url: r.video_url ?? null,
     }));
 
     const count = data.length;

@@ -9,13 +9,14 @@ import React, {
 
 import { useRouter, useParams } from "next/navigation";
 
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 
 import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
   Star,
+  X,
 } from "lucide-react";
 
 import Button from "../../components/ui/Button";
@@ -85,6 +86,7 @@ interface Review {
   color: string | null;
   card: string | null;
   photos: string[];
+  video_url: string | null;
 }
 
 // =========================================================
@@ -123,6 +125,7 @@ const dict = {
     basedOn: "Berdasarkan",
     reviewCount: "ulasan pelanggan",
     verifiedBuyer: "Pembeli Terverifikasi",
+    reviewVideo: "Video unboxing",
     purchased: "Dibeli",
     continueExploring: "Lanjut Menjelajah",
     youMayAlsoLike: "Mungkin Anda Juga Suka",
@@ -159,6 +162,7 @@ const dict = {
     basedOn: "Based on",
     reviewCount: "customer reviews",
     verifiedBuyer: "Verified Buyer",
+    reviewVideo: "Unboxing video",
     purchased: "Purchased",
     continueExploring: "Continue Exploring",
     youMayAlsoLike: "You May Also Like",
@@ -292,8 +296,9 @@ function ProductOptions({
   const [useCard, setUseCard] =
     useState(false);
 
-  const [cardMessage, setCardMessage] =
-    useState("");
+  const [cardTo, setCardTo] = useState("");
+  const [cardFrom, setCardFrom] = useState("");
+  const [cardNote, setCardNote] = useState("");
 
   const [notes, setNotes] =
     useState("");
@@ -452,10 +457,9 @@ function ProductOptions({
             readyConfig.wrappingNote,
         },
 
-        cardMessage:
-          useCard
-            ? cardMessage.trim()
-            : "",
+        cardMessage: useCard
+          ? [cardTo.trim() ? `Untuk: ${cardTo.trim()}` : "", cardFrom.trim() ? `Dari: ${cardFrom.trim()}` : "", cardNote.trim() ? `Pesan: ${cardNote.trim()}` : ""].filter(Boolean).join("\n")
+          : "",
 
         notes: notes.trim(),
 
@@ -674,17 +678,38 @@ function ProductOptions({
           </button>
 
           {useCard && (
-            <textarea
-              value={cardMessage}
-              onChange={(e) =>
-                setCardMessage(
-                  e.target.value
-                )
-              }
-              rows={3}
-              placeholder={t.cardPlaceholder}
-              className="w-full mt-2 bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#5A121D] placeholder:text-[#2a2a2a]/50 outline-none focus:border-[#5A121D]/50 transition resize-none"
-            />
+            <div className="mt-2 space-y-2">
+              <div>
+                <label className="block font-poppins text-[10px] text-[#5A121D] mb-1">Untuk :</label>
+                <input
+                  type="text"
+                  value={cardTo}
+                  onChange={(e) => setCardTo(e.target.value)}
+                  placeholder="Nama penerima"
+                  className="w-full bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#5A121D] placeholder:text-[#2a2a2a]/50 outline-none focus:border-[#5A121D]/50 transition"
+                />
+              </div>
+              <div>
+                <label className="block font-poppins text-[10px] text-[#5A121D] mb-1">Dari :</label>
+                <input
+                  type="text"
+                  value={cardFrom}
+                  onChange={(e) => setCardFrom(e.target.value)}
+                  placeholder="Nama pengirim"
+                  className="w-full bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#5A121D] placeholder:text-[#2a2a2a]/50 outline-none focus:border-[#5A121D]/50 transition"
+                />
+              </div>
+              <div>
+                <label className="block font-poppins text-[10px] text-[#5A121D] mb-1">Pesan :</label>
+                <textarea
+                  value={cardNote}
+                  onChange={(e) => setCardNote(e.target.value)}
+                  rows={3}
+                  placeholder={t.cardPlaceholder}
+                  className="w-full bg-[#FFFBEF] border border-[#E8E2D5] rounded-xl px-3 py-2.5 font-poppins text-xs text-[#5A121D] placeholder:text-[#2a2a2a]/50 outline-none focus:border-[#5A121D]/50 transition resize-none"
+                />
+              </div>
+            </div>
           )}
         </div>
 
@@ -794,6 +819,8 @@ export default function ProductDetail() {
     reviews,
     setReviews,
   ] = useState<Review[]>([]);
+  const [selectedReview, setSelectedReview] = useState<Review | null>(null);
+  const [previewMedia, setPreviewMedia] = useState<{ type: "image" | "video"; src: string } | null>(null);
 
   const relatedRef =
     useRef<HTMLDivElement>(null);
@@ -1397,7 +1424,11 @@ export default function ProductDetail() {
 
                       <div
                         key={review.id}
-                        className="min-w-0"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setSelectedReview(review)}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setSelectedReview(review); }}
+                        className="min-w-0 text-left rounded-xl p-2 -m-2 transition hover:bg-[#FFFBEF]/70 cursor-pointer"
                       >
 
                         <div className="flex items-start justify-between gap-3">
@@ -1442,30 +1473,56 @@ export default function ProductDetail() {
                         ) : null}
 
                         {review.comment ? (
-                          <p className="font-poppins text-xs text-[#2a2a2a] leading-relaxed mt-2">
+                          <p className="font-poppins text-xs text-[#2a2a2a] leading-relaxed mt-2 line-clamp-4">
                             {review.comment}
                           </p>
                         ) : null}
 
-                        {review.photos &&
-                        review.photos.length > 0 ? (
-                          <div className="flex flex-wrap gap-2 mt-4">
-                            {review.photos.slice(0, 3).map(
-                              (photo, photoIndex) => (
-                                <img
-                                  key={`${review.id}-${photoIndex}`}
-                                  src={photo}
-                                  alt={review.flower ?? product.name}
-                                  className="w-16 h-16 rounded-lg object-cover bg-[#EAE1D0]"
-                                />
-                              )
-                            )}
+                        {((review.photos && review.photos.length > 0) || review.video_url) ? (
+                          <div className="mt-4 rounded-lg border border-[#E8E2D5] bg-[#F5EFE0]/30 p-2">
+                            <div className={`grid gap-2 ${review.photos && review.photos.length > 0 && review.video_url ? "grid-cols-2" : "grid-cols-1"}`}>
+                              {review.photos && review.photos.length > 0 && (
+                                <div className={`grid gap-2 ${review.video_url ? "grid-cols-1" : "grid-cols-2"}`}>
+                                  {review.photos.slice(0, 2).map((photo, photoIndex) => (
+                                    <button
+                                      key={`${review.id}-${photoIndex}`}
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); setPreviewMedia({ type: "image", src: photo }); }}
+                                      className="block w-full cursor-pointer"
+                                    >
+                                      <img
+                                        src={photo}
+                                        alt={review.flower ?? product.name}
+                                        className="w-full h-24 object-cover rounded-md border border-[#E8E2D5] bg-[#EAE1D0]"
+                                      />
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                              {review.video_url && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); setPreviewMedia({ type: "video", src: review.video_url! }); }}
+                                  className="block w-full cursor-pointer"
+                                >
+                                  <video
+                                    preload="metadata"
+                                    src={review.video_url}
+                                    className="w-full h-24 object-cover rounded-md border border-[#E8E2D5] bg-[#EAE1D0] pointer-events-none"
+                                  />
+                                </button>
+                              )}
+                            </div>
                           </div>
                         ) : null}
 
                         <p className="inline-flex items-center gap-1.5 font-poppins text-[9px] uppercase tracking-[0.15em] text-[#2a2a2a] mt-4">
                           <span className="w-1.5 h-1.5 rounded-full bg-[#C28E62]" />
                           {t.purchased} {review.flower ?? product.name}
+                        </p>
+
+                        <p className="font-poppins text-[10px] text-[#5A121D] mt-2 underline underline-offset-2">
+                          {lang === "en" ? "View full review" : "Lihat ulasan lengkap"}
                         </p>
 
                       </div>
@@ -1660,6 +1717,143 @@ aria-label={t.nextProducts}
         )}
 
       </div>
+
+      <AnimatePresence>
+        {selectedReview && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/45 px-4 py-6"
+            onClick={() => setSelectedReview(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.2 }}
+              className="relative w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl border border-[#E8E2D5] bg-[#FFFBEF] p-5 sm:p-6 shadow-xl"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedReview(null)}
+                aria-label={lang === "en" ? "Close" : "Tutup"}
+                className="absolute right-4 top-4 rounded-lg p-1.5 text-[#2a2a2a] transition hover:bg-[#F5EFE0] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+
+              <div className="pr-8">
+                <p className="font-poppins text-sm font-semibold text-[#5A121D]">
+                  {selectedReview.user_name}
+                </p>
+                <p className="font-poppins text-[10px] text-[#8C8176] mt-0.5">
+                  {formatReviewDate(selectedReview.created_at, lang)}
+                </p>
+                <div className="flex items-center gap-1 mt-2">
+                  <ReviewStars rating={Number(selectedReview.rating) || 0} />
+                  <span className="font-poppins text-[10px] text-[#2a2a2a]">
+                    {(Number(selectedReview.rating) || 0).toFixed(1)}
+                  </span>
+                </div>
+              </div>
+
+              {selectedReview.title ? (
+                <p className="font-cormorant-garamond text-2xl text-[#5A121D] leading-tight mt-4">
+                  {selectedReview.title}
+                </p>
+              ) : null}
+
+              {selectedReview.comment ? (
+                <p className="font-poppins text-xs text-[#2a2a2a] leading-relaxed mt-3 whitespace-pre-line">
+                  {selectedReview.comment}
+                </p>
+              ) : null}
+
+              {((selectedReview.photos && selectedReview.photos.length > 0) || selectedReview.video_url) && (
+                <div className="mt-4 rounded-xl border border-[#E8E2D5] bg-[#F5EFE0]/30 p-3">
+                  <p className="font-poppins text-[9px] uppercase tracking-[0.15em] text-[#2a2a2a] mb-2">
+                    {lang === "en" ? "Review Media" : "Media Ulasan"}
+                  </p>
+                  <div className={`grid gap-3 ${selectedReview.photos?.length > 0 && selectedReview.video_url ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+                    {selectedReview.photos && selectedReview.photos.length > 0 && (
+                      <div className={`grid gap-2 ${selectedReview.video_url ? "grid-cols-2" : "grid-cols-3"}`}>
+                        {selectedReview.photos.map((photo, index) => (
+                          <button
+                            key={`${selectedReview.id}-photo-${index}`}
+                            type="button"
+                            onClick={() => setPreviewMedia({ type: "image", src: photo })}
+                            className="block w-full cursor-pointer"
+                          >
+                            <img
+                              src={photo}
+                              alt={`${lang === "en" ? "Review photo" : "Foto ulasan"} ${index + 1}`}
+                              className="w-full h-40 sm:h-48 object-cover rounded-lg border border-[#E8E2D5] bg-[#EAE1D0]"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {selectedReview.video_url && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMedia({ type: "video", src: selectedReview.video_url! })}
+                        className="block w-full cursor-pointer"
+                      >
+                        <video
+                          preload="metadata"
+                          src={selectedReview.video_url}
+                          className="w-full h-40 sm:h-48 object-cover rounded-lg border border-[#E8E2D5] bg-[#EAE1D0] pointer-events-none"
+                        />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <p className="inline-flex items-center gap-1.5 font-poppins text-[9px] uppercase tracking-[0.15em] text-[#2a2a2a] mt-4">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#C28E62]" />
+                {t.purchased} {selectedReview.flower ?? product?.name}
+              </p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {previewMedia && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/70 z-[70] flex items-center justify-center p-4"
+            onClick={() => setPreviewMedia(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.96, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.96, opacity: 0 }}
+              onClick={(event) => event.stopPropagation()}
+              className="relative max-w-4xl w-full max-h-[90vh] flex items-center justify-center"
+            >
+              <button
+                onClick={() => setPreviewMedia(null)}
+                className="absolute -top-10 right-0 w-8 h-8 rounded-lg flex items-center justify-center bg-white/10 hover:bg-white/20 text-white transition cursor-pointer"
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+              {previewMedia.type === "image" ? (
+                <img src={previewMedia.src} alt="Preview media ulasan" className="max-w-full max-h-[85vh] w-auto h-auto object-contain rounded-xl" />
+              ) : (
+                <video controls autoPlay preload="metadata" src={previewMedia.src} className="max-w-full max-h-[85vh] w-auto h-auto rounded-xl bg-black" />
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
     </motion.div>
   );

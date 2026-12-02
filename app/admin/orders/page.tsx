@@ -14,39 +14,32 @@ import {
   Trash2,
   Loader2,
   Package,
+  FileDown,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 import Sidebar from "../components/sidebar";
 import Navbar from "../components/navbar";
 import { useLang } from "../../lib/lang";
+import {
+  CANCEL_ALLOWED_STATUSES,
+  NEXT_ADMIN_STATUS,
+  ORDER_STATUSES,
+} from "../../lib/order-status";
 
-const STATUS_ORDER = ["pending", "processing", "shipped", "delivered", "cancelled"];
+const STATUS_ORDER = ORDER_STATUSES.filter((status) => status !== "cancelled");
 
-const STATUS_FILTER_KEYS = ["", "pending", "processing", "shipped", "delivered", "cancelled"];
+const STATUS_FILTER_KEYS = ["", ...ORDER_STATUSES];
 
-const ORDER_TRANSITIONS: Record<string, string[]> = {
-  pending: ["processing", "cancelled"],
-  processing: ["shipped", "cancelled"],
-  shipped: ["delivered"],
-  delivered: [],
-  cancelled: [],
-};
-
-const NEXT_STATUS: Record<string, string | null> = {
-  pending: "processing",
-  processing: "shipped",
-  shipped: "delivered",
-  delivered: null,
-  cancelled: null,
-};
-
-const CANCEL_ALLOWED = ["pending", "processing"];
+const CANCEL_ALLOWED: string[] = [...CANCEL_ALLOWED_STATUSES];
 
 const STATUS_BADGE: Record<string, string> = {
   pending: "bg-amber-100/80 border-amber-300 text-amber-800",
+  paid: "bg-sky-100/80 border-sky-300 text-sky-800",
   processing: "bg-[#D8B4B4]/60 border-[#D8B4B4] text-[#5A121D]",
+  packing: "bg-[#E4C89A]/60 border-[#E4C89A] text-[#694713]",
   shipped: "bg-emerald-100/70 border-emerald-300 text-emerald-800",
+  arrived: "bg-violet-100/70 border-violet-300 text-violet-800",
   delivered: "bg-stone-200/80 border-stone-300 text-stone-700",
   cancelled: "bg-red-100/80 border-red-200 text-red-700",
 };
@@ -63,6 +56,12 @@ interface OrderRow {
   created_at: string;
   payment_method: string | null;
   payment_status: string | null;
+  shipping_cost: number;
+  shipping_method: string | null;
+  shipping_service_label: string | null;
+  shipping_distance_meters: number | null;
+  shipping_eta_label: string | null;
+  shipping_weight_grams: number | null;
   user: { id: string; name: string; email: string } | null;
 }
 
@@ -78,15 +77,18 @@ export default function OrderManagementPage() {
       pageTitle: "Manajemen Pesanan",
       pageSubtitle: "Kelola dan proses pesanan pelanggan.",
       totalOrders: "Total Pesanan",
-      pendingLabel: "Menunggu Proses",
-      processingLabel: "Dikemas",
+      pendingLabel: "Menunggu Pembayaran",
+      processingLabel: "Sedang Dikemas",
       deliveredLabel: "Selesai",
       allStatuses: "Semua Status",
       statusLabels: {
         "": "Semua Status",
-        pending: "Menunggu Proses",
-        processing: "Dikemas",
+        pending: "Menunggu Pembayaran",
+        paid: "Pembayaran Berhasil",
+        processing: "Sedang Diproses",
+        packing: "Sedang Dikemas",
         shipped: "Dikirim",
+        arrived: "Sampai Tujuan / Menunggu Konfirmasi Penerimaan",
         delivered: "Selesai",
         cancelled: "Dibatalkan",
       } as Record<string, string>,
@@ -96,6 +98,7 @@ export default function OrderManagementPage() {
       thCustomer: "Pembeli",
       thDateTime: "Tanggal & Waktu",
       thPayment: "Pembayaran",
+      thShipping: "Pengiriman",
       thTotal: "Total",
       thStatus: "Status",
       thActions: "Aksi",
@@ -120,21 +123,29 @@ export default function OrderManagementPage() {
       confirmStatusBody: (code: string, from: string, to: string) =>
         `Pesanan ${code} akan diubah dari "${from}" menjadi "${to}".`,
       confirmStatusAction: "Ya, Perbarui Status",
+      exportPdf: "Unduh PDF",
+      exporting: "Menyiapkan...",
+      exportTitle: "Unduh laporan transaksi sebagai PDF",
+      exportEmpty: "Tidak ada pesanan untuk diekspor pada filter ini.",
+      exportError: "Gagal membuat laporan PDF. Coba lagi.",
     },
     en: {
       navbarTitle: "Orders",
       pageTitle: "Order Management",
       pageSubtitle: "Manage and process customer orders.",
       totalOrders: "Total Orders",
-      pendingLabel: "Awaiting Processing",
-      processingLabel: "Preparing",
+      pendingLabel: "Awaiting Payment",
+      processingLabel: "Packing",
       deliveredLabel: "Completed",
       allStatuses: "All Statuses",
       statusLabels: {
         "": "All Statuses",
-        pending: "Awaiting Processing",
-        processing: "Preparing",
+        pending: "Awaiting Payment",
+        paid: "Payment Successful",
+        processing: "Processing",
+        packing: "Packing",
         shipped: "Shipped",
+        arrived: "Arrived / Awaiting Confirmation",
         delivered: "Completed",
         cancelled: "Cancelled",
       } as Record<string, string>,
@@ -144,6 +155,7 @@ export default function OrderManagementPage() {
       thCustomer: "Customer",
       thDateTime: "Date & Time",
       thPayment: "Payment",
+      thShipping: "Shipping",
       thTotal: "Total",
       thStatus: "Status",
       thActions: "Actions",
@@ -168,6 +180,11 @@ export default function OrderManagementPage() {
       confirmStatusBody: (code: string, from: string, to: string) =>
         `Order ${code} will be changed from "${from}" to "${to}".`,
       confirmStatusAction: "Yes, Update Status",
+      exportPdf: "Download PDF",
+      exporting: "Preparing...",
+      exportTitle: "Download the transaction report as PDF",
+      exportEmpty: "There are no orders to export with this filter.",
+      exportError: "Failed to generate the PDF report. Please try again.",
     },
   };
 
@@ -179,8 +196,11 @@ export default function OrderManagementPage() {
   const [stats, setStats] = useState({
     total: 0,
     pending: 0,
+    paid: 0,
     processing: 0,
+    packing: 0,
     shipped: 0,
+    arrived: 0,
     delivered: 0,
     cancelled: 0,
   });
@@ -189,6 +209,7 @@ export default function OrderManagementPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<OrderRow | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -239,6 +260,38 @@ export default function OrderManagementPage() {
   const applySearch = () => {
     setPage(1);
     fetchOrders();
+  };
+
+  // Ekspor laporan transaksi ke PDF. Data yang diekspor adalah seluruh
+  // hasil filter saat ini, bukan hanya 10 baris pada halaman tabel.
+  const handleExportPdf = async () => {
+    if (exporting || loading) return;
+
+    if (orders.length === 0) {
+      alert(t.exportEmpty);
+      return;
+    }
+
+    setExporting(true);
+
+    try {
+      const { downloadTransactionReportPdf } = await import(
+        "./transaction-report-pdf"
+      );
+
+      await downloadTransactionReportPdf({
+        orders,
+        lang,
+        statusLabel: t.statusLabels[statusFilter] ?? t.allStatuses,
+        searchTerm: search.trim(),
+        statusLabels: t.statusLabels,
+      });
+    } catch (error) {
+      console.error("Gagal membuat laporan transaksi PDF:", error);
+      alert(t.exportError);
+    } finally {
+      setExporting(false);
+    }
   };
 
   const filteredCount = orders.length;
@@ -328,11 +381,19 @@ export default function OrderManagementPage() {
     if (updatingId) return;
     if (!order || target === order.status) return;
 
-    if (NEXT_STATUS[order.status] !== target && target !== "cancelled") {
+    if (NEXT_ADMIN_STATUS[order.status] !== target && target !== "cancelled") {
       return;
     }
 
     if (target === "cancelled" && !CANCEL_ALLOWED.includes(order.status)) {
+      return;
+    }
+
+    if (
+      target === "cancelled" &&
+      order.status === "paid" &&
+      order.payment_method === "qris"
+    ) {
       return;
     }
 
@@ -423,6 +484,14 @@ export default function OrderManagementPage() {
       minimumFractionDigits: 0,
     }).format(value || 0);
 
+  const formatDistance = (value: number | null) => {
+    if (value == null) return "-";
+    if (value < 1000) return `${value} m`;
+    return `${new Intl.NumberFormat(lang === "id" ? "id-ID" : "en-US", {
+      maximumFractionDigits: 1,
+    }).format(value / 1000)} km`;
+  };
+
   return (
     <div className="min-h-screen bg-[#FFFBEF] text-[#5A121D] font-poppins flex flex-col md:flex-row overflow-hidden">
       {/* 1. Sidebar Kiri */}
@@ -495,7 +564,7 @@ export default function OrderManagementPage() {
               <div>
                 <p className="text-xs text-[#2a2a2a] font-medium mb-0.5">{t.processingLabel}</p>
                 <h3 className="font-numeric text-2xl font-semibold text-[#5A121D] leading-none">
-                  {loading ? "..." : stats.processing}
+                  {loading ? "..." : stats.packing}
                 </h3>
               </div>
             </motion.div>
@@ -554,33 +623,49 @@ export default function OrderManagementPage() {
               )}
             </div>
 
-            {/* Search Box Filter */}
-            <div className="flex items-center gap-2 w-full md:w-80">
-              <div className="relative flex-1">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#2a2a2a]/60">
-                  <Search size={14} />
-                </span>
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    if (e.target.value === "") {
-                      setPage(1);
-                      fetchOrders();
-                    }
-                  }}
-                  onKeyDown={(e) => e.key === "Enter" && applySearch()}
-                  placeholder={t.searchPlaceholder}
-                  className="w-full pl-9 pr-4 py-2 text-xs bg-[#F5EFE0]/50 border border-[#E8E2D5] rounded-xl focus:outline-none focus:border-[#5A121D] text-[#5A121D] placeholder:text-[#2a2a2a]/50 transition"
-                />
+            {/* Search Box Filter + Export PDF */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto">
+              <div className="flex items-center gap-2 w-full md:w-80">
+                <div className="relative flex-1">
+                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-[#2a2a2a]/60">
+                    <Search size={14} />
+                  </span>
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      if (e.target.value === "") {
+                        setPage(1);
+                        fetchOrders();
+                      }
+                    }}
+                    onKeyDown={(e) => e.key === "Enter" && applySearch()}
+                    placeholder={t.searchPlaceholder}
+                    className="w-full pl-9 pr-4 py-2 text-xs bg-[#F5EFE0]/50 border border-[#E8E2D5] rounded-xl focus:outline-none focus:border-[#5A121D] text-[#5A121D] placeholder:text-[#2a2a2a]/50 transition"
+                  />
+                </div>
+
+                <button
+                  onClick={applySearch}
+                  className="px-4 py-2 bg-[#5A121D] text-white rounded-xl text-xs font-medium hover:bg-[#400c14] transition cursor-pointer"
+                >
+                  {t.search}
+                </button>
               </div>
 
               <button
-                onClick={applySearch}
-                className="px-4 py-2 bg-[#5A121D] text-white rounded-xl text-xs font-medium hover:bg-[#400c14] transition cursor-pointer"
+                onClick={handleExportPdf}
+                disabled={exporting || loading}
+                title={t.exportTitle}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#F5EFE0]/60 border border-[#E8E2D5] rounded-xl text-xs font-medium text-[#5A121D] hover:bg-[#D8B4B4]/30 transition cursor-pointer whitespace-nowrap disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                {t.search}
+                {exporting ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <FileDown size={14} />
+                )}
+                {exporting ? t.exporting : t.exportPdf}
               </button>
             </div>
           </div>
@@ -600,6 +685,7 @@ export default function OrderManagementPage() {
                     <th className="py-3 px-6">{t.thCustomer}</th>
                     <th className="py-3 px-6">{t.thDateTime}</th>
                     <th className="py-3 px-6">{t.thPayment}</th>
+                    <th className="py-3 px-6">{t.thShipping}</th>
                     <th className="py-3 px-6">{t.thTotal}</th>
                     <th className="py-3 px-6">{t.thStatus}</th>
                     <th className="py-3 px-6 text-right">{t.thActions}</th>
@@ -608,7 +694,7 @@ export default function OrderManagementPage() {
                 <tbody className="divide-y divide-[#E8E2D5]/60 text-xs">
                   {loading && (
                     <tr>
-                      <td colSpan={7} className="py-10 px-6 text-center text-[#2a2a2a]">
+                      <td colSpan={8} className="py-10 px-6 text-center text-[#2a2a2a]">
                         {t.loadingOrders}
                       </td>
                     </tr>
@@ -616,7 +702,7 @@ export default function OrderManagementPage() {
 
                   {!loading && pagedOrders.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-10 px-6 text-center text-[#2a2a2a]">
+                      <td colSpan={8} className="py-10 px-6 text-center text-[#2a2a2a]">
                         {t.noOrders}
                       </td>
                     </tr>
@@ -654,88 +740,123 @@ export default function OrderManagementPage() {
                         </span>
                       </td>
 
+                      <td className="py-4 px-6">
+                        <div className="min-w-[150px]">
+                          <span className="block text-[11px] font-medium text-[#5A121D]">
+                            {order.shipping_service_label ??
+                              order.shipping_method ??
+                              "-"}
+                          </span>
+                          <span className="block text-[10px] text-[#2a2a2a]">
+                            {order.shipping_eta_label ?? "-"}
+                            {order.shipping_distance_meters != null
+                              ? ` · ${formatDistance(order.shipping_distance_meters)}`
+                              : ""}
+                          </span>
+                          <span className="block text-[10px] text-[#2a2a2a]">
+                            {formatIDR(order.shipping_cost)}
+                          </span>
+                        </div>
+                      </td>
+
                       <td className="py-4 px-6 font-semibold text-[#5A121D]">
                         {formatIDR(order.total)}
                       </td>
 
                       <td className="py-4 px-6">
-                        <div className="flex flex-wrap items-center gap-2 min-w-[220px]">
-                          {/* PROGRESS STEPPER */}
-                          <div className="flex items-center gap-1">
-                            {["pending", "processing", "shipped", "delivered"].map(
-                              (step, idx) => {
-                                const stepIdx = [
-                                  "pending",
-                                  "processing",
-                                  "shipped",
-                                  "delivered",
-                                ].indexOf(order.status);
-                                const reached = idx <= Math.max(0, stepIdx);
-                                const isCurrent = idx === stepIdx;
+                        {(() => {
+                          const stepIdx = STATUS_ORDER.indexOf(
+                            order.status as (typeof STATUS_ORDER)[number]
+                          );
+                          const isCancelled = order.status === "cancelled";
 
-                                return (
-                                  <span
-                                    key={step}
-                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
-                                      isCurrent
-                                        ? "border-[#5A121D]"
-                                        : reached
-                                          ? "border-[#5A121D] bg-[#5A121D]"
-                                          : "border-[#E8E2D5] bg-[#F5EFE0]"
-                                    }`}
-                                  >
-                                    {reached && !isCurrent && (
-                                      <span className="w-1 h-1 rounded-full bg-[#FFFBEF]" />
+                          return (
+                            <div className="min-w-[180px]">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`px-3 py-1 rounded-full border text-[10px] font-medium ${
+                                    STATUS_BADGE[order.status] ??
+                                    STATUS_BADGE.pending
+                                  }`}
+                                >
+                                  {t.statusLabels[order.status] ?? order.status}
+                                </span>
+
+                                {updatingId === order.id ? (
+                                  <Loader2
+                                    size={14}
+                                    className="animate-spin text-[#5A121D]"
+                                  />
+                                ) : (
+                                  <>
+                                    {NEXT_ADMIN_STATUS[order.status] && (
+                                      <motion.button
+                                        whileHover={{ scale: 1.05 }}
+                                        whileTap={{ scale: 0.95 }}
+                                        onClick={() =>
+                                          handleStatusAction(
+                                            order,
+                                            NEXT_ADMIN_STATUS[order.status]!
+                                          )
+                                        }
+                                        className="px-3 py-1 rounded-full bg-[#5A121D] text-[#FFFBEF] text-[10px] font-medium hover:bg-[#400c14] transition cursor-pointer"
+                                      >
+                                        {t.statusLabels[
+                                          NEXT_ADMIN_STATUS[order.status]!
+                                        ] ?? NEXT_ADMIN_STATUS[order.status]}
+                                      </motion.button>
                                     )}
-                                  </span>
-                                );
-                              }
-                            )}
-                          </div>
 
-                          <span
-                            className={`px-3 py-1 rounded-full border text-[10px] font-medium ${
-                              STATUS_BADGE[order.status] ?? STATUS_BADGE.pending
-                            }`}
-                          >
-                            {t.statusLabels[order.status] ?? order.status}
-                          </span>
+                                    {CANCEL_ALLOWED.includes(order.status) &&
+                                      !(
+                                        order.status === "paid" &&
+                                        order.payment_method === "qris"
+                                      ) && (
+                                        <motion.button
+                                          whileHover={{ scale: 1.05 }}
+                                          whileTap={{ scale: 0.95 }}
+                                          onClick={() =>
+                                            handleStatusAction(order, "cancelled")
+                                          }
+                                          className="px-3 py-1 rounded-full border border-rose-300 text-rose-700 text-[10px] font-medium hover:bg-rose-100/50 transition cursor-pointer"
+                                        >
+                                          ✕
+                                        </motion.button>
+                                      )}
+                                  </>
+                                )}
+                              </div>
 
-                          {updatingId === order.id ? (
-                            <Loader2 size={14} className="animate-spin text-[#5A121D]" />
-                          ) : (
-                            <>
-                              {NEXT_STATUS[order.status] && (
-                                <motion.button
-                                  whileHover={{ scale: 1.05 }}
-                                  whileTap={{ scale: 0.95 }}
-                                  onClick={() =>
-                                    handleStatusAction(
-                                      order,
-                                      NEXT_STATUS[order.status]!
-                                    )
-                                  }
-                                  className="px-3 py-1 rounded-full bg-[#5A121D] text-[#FFFBEF] text-[10px] font-medium hover:bg-[#400c14] transition cursor-pointer"
-                                >
-                                  {t.statusLabels[NEXT_STATUS[order.status]!] ?? NEXT_STATUS[order.status]}
-                                </motion.button>
-                              )}
+                              <div
+                                className="flex items-center gap-1 mt-1.5"
+                                aria-hidden="true"
+                              >
+                                {STATUS_ORDER.map((step, idx) => {
+                                  const reached =
+                                    !isCancelled && stepIdx >= 0 && idx <= stepIdx;
+                                  const isCurrent =
+                                    !isCancelled && idx === stepIdx;
 
-                              {CANCEL_ALLOWED.includes(order.status) && (
-                                <motion.button
-                                  whileHover={{ scale: 1.05 }}
-                                  whileTap={{ scale: 0.95 }}
-                                  onClick={() =>
-                                    handleStatusAction(order, "cancelled")
-                                  }
-                                  className="px-3 py-1 rounded-full border border-rose-300 text-rose-700 text-[10px] font-medium hover:bg-rose-100/50 transition cursor-pointer"
-                                >
-                                  ✕
-                                </motion.button>
-                              )}
-                            </>
-                          )}
-                        </div>
+                                  return (
+                                    <span
+                                      key={step}
+                                      title={t.statusLabels[step] ?? step}
+                                      className={`h-1.5 flex-1 rounded-full transition-colors ${
+                                        isCancelled
+                                          ? "bg-red-200/70"
+                                          : isCurrent
+                                            ? "bg-[#5A121D]"
+                                            : reached
+                                              ? "bg-[#5A121D]/45"
+                                              : "bg-[#E8E2D5]"
+                                      }`}
+                                    />
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       <td className="py-4 px-6 text-right">

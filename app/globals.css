@@ -124,6 +124,87 @@ p {
 }
 
 /* =========================
+   SWEETALERT2: KONFIRMASI HAPUS ITEM KERANJANG
+========================= */
+
+.lovecco-swal-popup {
+  --swal2-border-radius: 1.25rem;
+  --swal2-padding: 1.75rem 1.5rem;
+  background: #fffbef;
+  border: 1px solid #e8e2d5;
+  border-radius: 1.25rem;
+  box-shadow: 0 25px 50px -25px rgba(90, 18, 29, 0.45);
+  color: #2a2a2a;
+  font-family: var(--font-poppins), sans-serif;
+}
+
+.lovecco-swal-title {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-family: var(--font-cormorant-garamond), serif;
+  font-size: 1.75rem;
+  font-weight: 400;
+  color: #5a121d;
+}
+
+.lovecco-swal-text {
+  padding: 0.5rem 0 0;
+  font-family: var(--font-poppins), sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  color: #2a2a2a;
+}
+
+.lovecco-swal-confirm,
+.lovecco-swal-cancel {
+  margin: 0.25rem;
+  padding: 0.7rem 1.5rem;
+  border-radius: 9999px;
+  font-family: var(--font-poppins), sans-serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: none;
+}
+
+.lovecco-swal-confirm {
+  background-color: #5a121d;
+  color: #fffbef;
+}
+
+.lovecco-swal-confirm:hover {
+  background-color: #3d0b13;
+}
+
+.lovecco-swal-cancel {
+  background-color: #f5efe0;
+  color: #5a121d;
+  border: 1px solid #e8e2d5;
+}
+
+.lovecco-swal-cancel:hover {
+  background-color: #e8e2d5;
+}
+
+.swal2-popup.lovecco-swal-toast {
+  border: 1px solid #e8e2d5;
+  border-radius: 0.9rem;
+  background: #fffbef;
+  box-shadow: 0 16px 35px -20px rgba(90, 18, 29, 0.45);
+}
+
+.swal2-toast .lovecco-swal-toast-title {
+  font-family: var(--font-poppins), sans-serif;
+  font-size: 0.75rem;
+  color: #5a121d;
+}
+
+.lovecco-swal-toast-progress {
+  background: #5a121d;
+}
+
+/* =========================
    COLLECTION: NAMA PRODUK DI KARTU
    Khusus halaman koleksi
 ========================= */

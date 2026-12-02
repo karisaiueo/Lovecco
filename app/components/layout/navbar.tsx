@@ -105,6 +105,7 @@ const dict = {
 interface SearchResult {
   id: string;
   name: string;
+  short_description: string | null;
   description: string | null;
   price: number | string;
   image_url: string | null;
@@ -455,7 +456,8 @@ export default function Navbar({
                           </p>
 
                           <p className="font-poppins text-[10px] text-[#2a2a2a] mt-0.5 line-clamp-1 break-words">
-                            {result.description || t.floralFallback}
+                            {result.short_description ||
+                              t.floralFallback}
                           </p>
                         </div>
 

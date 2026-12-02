@@ -2,16 +2,21 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Flower2, Wallet, ShoppingBag } from "lucide-react";
+import { Check, Flower2 } from "lucide-react";
 
 import FadeIn from "../layout/FadeIn";
 import { useLang } from "../../lib/lang";
 
 type SortOption =
-  | "priceDesc"
+  | "newest"
+  | "oldest"
+  | "nameAsc"
+  | "nameDesc"
   | "priceAsc"
+  | "priceDesc"
   | "ratingDesc"
-  | "ratingAsc";
+  | "ratingAsc"
+  | "stockAvailable";
 
 interface Product {
   id: string;
@@ -47,17 +52,22 @@ const dict = {
       "Kami tidak hanya membuat buket, tetapi mahakarya floral sejati. Setiap bunga dipilih dengan cermat.",
     heroAlt: "Bunga Lovecco",
     sortBy: "Urutkan",
-    closeSort: "Tutup menu urut",
-    sortPriceDesc: "Harga: Tertinggi ke Terendah",
-    sortPriceAsc: "Harga: Terendah ke Tertinggi",
+    sortNewest: "Terbaru",
+    sortOldest: "Terlama",
+    sortNameAsc: "Nama: A–Z",
+    sortNameDesc: "Nama: Z–A",
+    sortPriceAsc: "Harga: Termurah ke Termahal",
+    sortPriceDesc: "Harga: Termahal ke Termurah",
     sortRatingDesc: "Rating: Tertinggi ke Terendah",
     sortRatingAsc: "Rating: Terendah ke Tertinggi",
+    sortStockAvailable: "Stok Tersedia Dahulu",
     loading: "Memuat produk...",
     empty: "Belum ada produk.",
     buyNow: "Beli Sekarang →",
     addCart: "Tambah Keranjang +",
     buyLabel: "Beli Sekarang",
     addCartLabel: "Tambah Keranjang",
+    outOfStock: "Stok habis",
     noRating: "— / 5",
     ratingOf: (n: number) => `${n} ulasan`,
     defaultDescription: "Aransemen bunga yang indah",
@@ -73,17 +83,22 @@ const dict = {
       "We create not just bouquets, but true floral masterpieces. Each flower is carefully selected.",
     heroAlt: "Lovecco Flowers",
     sortBy: "Sort By",
-    closeSort: "Close sort menu",
-    sortPriceDesc: "Price: High to Low",
+    sortNewest: "Newest",
+    sortOldest: "Oldest",
+    sortNameAsc: "Name: A–Z",
+    sortNameDesc: "Name: Z–A",
     sortPriceAsc: "Price: Low to High",
+    sortPriceDesc: "Price: High to Low",
     sortRatingDesc: "Rating: High to Low",
     sortRatingAsc: "Rating: Low to High",
+    sortStockAvailable: "In Stock First",
     loading: "Loading products...",
     empty: "No products yet.",
     buyNow: "Buy Now →",
     addCart: "Add Cart +",
     buyLabel: "Buy Now",
     addCartLabel: "Add to Cart",
+    outOfStock: "Out of stock",
     noRating: "— / 5",
     ratingOf: (n: number) => `${n} reviews`,
     defaultDescription: "Beautiful floral arrangement",
@@ -125,10 +140,7 @@ export default function CollectionPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [sortBy, setSortBy] = useState<SortOption>("priceDesc");
-
-  const [sortOpen, setSortOpen] = useState(false);
-
+  const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [page, setPage] = useState(1);
 
   // =========================================================
@@ -256,27 +268,47 @@ export default function CollectionPage() {
     value: SortOption;
     label: string;
   }[] = [
-    { value: "priceDesc", label: t.sortPriceDesc },
+    { value: "newest", label: t.sortNewest },
+    { value: "oldest", label: t.sortOldest },
+    { value: "nameAsc", label: t.sortNameAsc },
+    { value: "nameDesc", label: t.sortNameDesc },
     { value: "priceAsc", label: t.sortPriceAsc },
+    { value: "priceDesc", label: t.sortPriceDesc },
     { value: "ratingDesc", label: t.sortRatingDesc },
     { value: "ratingAsc", label: t.sortRatingAsc },
+    { value: "stockAvailable", label: t.sortStockAvailable },
   ];
 
   const filteredProducts = useMemo(() => {
     return [...products].sort((a, b) => {
-      if (sortBy === "priceAsc") {
-        return a.priceValue - b.priceValue;
-      }
+      const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
+      const inStockA = Number(a.stock ?? 0) > 0 ? 1 : 0;
+      const inStockB = Number(b.stock ?? 0) > 0 ? 1 : 0;
 
-      if (sortBy === "priceDesc") {
-        return b.priceValue - a.priceValue;
+      switch (sortBy) {
+        case "newest":
+          return dateB - dateA;
+        case "oldest":
+          return dateA - dateB;
+        case "nameAsc":
+          return a.name.localeCompare(b.name, "id", { sensitivity: "base" });
+        case "nameDesc":
+          return b.name.localeCompare(a.name, "id", { sensitivity: "base" });
+        case "priceAsc":
+          return a.priceValue - b.priceValue;
+        case "priceDesc":
+          return b.priceValue - a.priceValue;
+        case "ratingAsc":
+          return a.ratingValue - b.ratingValue;
+        case "ratingDesc":
+          return b.ratingValue - a.ratingValue;
+        case "stockAvailable":
+          if (inStockB !== inStockA) return inStockB - inStockA;
+          return dateB - dateA;
+        default:
+          return dateB - dateA;
       }
-
-      if (sortBy === "ratingAsc") {
-        return a.ratingValue - b.ratingValue;
-      }
-
-      return b.ratingValue - a.ratingValue;
     });
   }, [products, sortBy]);
 
@@ -318,6 +350,10 @@ export default function CollectionPage() {
   };
 
   const handleAddCart = (product: Product) => {
+    if (Number(product.stock ?? 0) <= 0) {
+      return;
+    }
+
     const cartItem = {
       cartId: `${product.id}-${Date.now()}`,
       id: product.id,
@@ -355,17 +391,6 @@ export default function CollectionPage() {
 
     router.push("/?tab=cart");
   };
-
-  // =========================================================
-  // CHIP CLASS
-  // =========================================================
-
-  const chipClass = (active: boolean) =>
-    `inline-flex items-center gap-1.5 font-poppins text-[12px] px-4 py-2 rounded-lg transition select-none cursor-pointer ${
-      active
-        ? "bg-[#5A121D] text-white shadow-sm"
-        : "bg-[#F0EBDC] text-[#5A121D] hover:bg-[#E5DECB]"
-    }`;
 
   // =========================================================
   // RENDER
@@ -450,94 +475,37 @@ export default function CollectionPage() {
         </section>
       </FadeIn>
 
-      {/* ================= SORT BAR ================= */}
-
-      <FadeIn>
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            <div className="flex items-center gap-2 ml-auto">
-              <div className="relative">
-                <button
-                  onClick={() => setSortOpen(!sortOpen)}
-                  className={chipClass(false)}
-                >
-                  {t.sortBy}
-
-                  <ChevronDown
-                    size={12}
-                    className={`transition ${
-                      sortOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-
-                {sortOpen && (
-                  <>
-                    <button
-                      className="fixed inset-0 z-30 cursor-default"
-                      onClick={() => setSortOpen(false)}
-                      aria-label={t.closeSort}
-                    />
-
-                    <div
-                      className="
-                        absolute
-                        right-0
-                        top-full
-                        mt-2
-                        w-52
-                        z-40
-                        bg-[#FFFBEF]
-                        border
-                        border-[#E8E2D5]
-                        rounded-lg
-                        shadow-lg
-                        p-2
-                      "
-                    >
-                      {sortOptions.map((opt) => (
-                        <button
-                          key={opt.value}
-                          onClick={() => {
-                            changeSort(opt.value);
-                            setSortOpen(false);
-                          }}
-                          className="
-                            flex
-                            items-center
-                            justify-between
-                            w-full
-                            px-3
-                            py-2
-                            rounded-md
-                            font-poppins
-                            text-xs
-                            text-[#5A121D]
-                            hover:bg-[#F0EBDC]
-                            transition
-                            cursor-pointer
-                          "
-                        >
-                          {opt.label}
-
-                          {sortBy === opt.value && (
-                            <Check size={13} />
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
-      </FadeIn>
-
-      {/* ================= PRODUCT GRID ================= */}
+      {/* ================= COLLECTION CONTENT ================= */}
 
       <FadeIn>
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-20">
+          {/* SORT BAR */}
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+            <p className="font-poppins text-[11px] uppercase tracking-widest text-[#5A121D] shrink-0">
+              {t.sortBy}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {sortOptions.map((opt) => {
+                const active = sortBy === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => changeSort(opt.value)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-poppins text-[11px] transition cursor-pointer ${
+                      active
+                        ? "bg-[#5A121D] text-[#FFFBEF]"
+                        : "bg-[#F0EBDC] text-[#5A121D] hover:bg-[#E5DECB]"
+                    }`}
+                  >
+                    {opt.label}
+                    {active && <Check size={12} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* LOADING */}
 
           {loading && (
@@ -569,7 +537,10 @@ export default function CollectionPage() {
           {!loading && paginatedProducts.length > 0 && (
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {paginatedProducts.map((p) => (
+                {paginatedProducts.map((p) => {
+                  const soldOut = Number(p.stock ?? 0) <= 0;
+
+                  return (
                   <div
                     key={p.id}
                     role="button"
@@ -602,74 +573,49 @@ export default function CollectionPage() {
                     <div className="relative w-full h-[280px] sm:h-[300px] lg:h-[280px] overflow-hidden bg-[#EAE1D0]">
                       <ProductImage src={p.image} alt={p.name} />
 
+                      {soldOut && (
+                        <span className="absolute left-3 top-3 rounded-full bg-[#991B1B] px-2.5 py-1 font-poppins text-[9px] font-semibold uppercase tracking-wider text-white shadow">
+                          {t.outOfStock}
+                        </span>
+                      )}
+
                       {/* AKSI (muncul saat hover card, slide dari bawah) */}
 
                       <div className="absolute inset-x-0 bottom-0 translate-y-full opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-300">
-                        <div className="flex items-center justify-center gap-3 px-4 pt-10 pb-4 bg-gradient-to-t from-black/50 to-transparent">
-                          <div className="relative group/icon">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleOpenDetail(p);
-                              }}
-                              title={t.buyLabel}
-                              className="
-                                w-11
-                                h-11
-                                rounded-full
-                                flex
-                                items-center
-                                justify-center
-                                bg-[#FFFBEF]
-                                text-[#5A121D]
-                                shadow-md
-                                hover:bg-[#5A121D]
-                                hover:text-[#FFFBEF]
-                                transition
-                                cursor-pointer
-                              "
-                            >
-                              <Wallet size={18} />
-                            </button>
+                        <div className="flex items-center justify-center gap-2 px-4 pt-10 pb-4 bg-gradient-to-t from-black/55 to-transparent">
+                          <button
+                            type="button"
+                            disabled={soldOut}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleOpenDetail(p);
+                            }}
+                            className={`px-4 py-2 rounded-full font-poppins text-[11px] font-medium shadow-md transition whitespace-nowrap ${
+                              soldOut
+                                ? "bg-[#E8E2D5] text-[#2a2a2a]/50 cursor-not-allowed"
+                                : "bg-[#FFFBEF] text-[#5A121D] hover:bg-[#5A121D] hover:text-[#FFFBEF] cursor-pointer"
+                            }`}
+                          >
+                            {soldOut ? t.outOfStock : t.buyLabel}
+                          </button>
 
-                            <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-md bg-[#2a2a2a] text-[#FFFBEF] text-[10px] font-poppins whitespace-nowrap opacity-0 group-hover/icon:opacity-100 transition">
-                              {t.buyLabel}
-                            </span>
-                          </div>
-
-                          <div className="relative group/icon">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleAddCart(p);
-                              }}
-                              title={t.addCartLabel}
-                              className="
-                                w-11
-                                h-11
-                                rounded-full
-                                flex
-                                items-center
-                                justify-center
-                                bg-[#5A121D]
-                                text-[#FFFBEF]
-                                shadow-md
-                                hover:bg-[#3d0b13]
-                                transition
-                                cursor-pointer
-                              "
-                            >
-                              <ShoppingBag size={18} />
-                            </button>
-
-                            <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-md bg-[#2a2a2a] text-[#FFFBEF] text-[10px] font-poppins whitespace-nowrap opacity-0 group-hover/icon:opacity-100 transition">
-                              {t.addCartLabel}
-                            </span>
-                          </div>
+                          <button
+                            type="button"
+                            disabled={soldOut}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              handleAddCart(p);
+                            }}
+                            className={`px-4 py-2 rounded-full font-poppins text-[11px] font-medium shadow-md transition whitespace-nowrap ${
+                              soldOut
+                                ? "bg-[#E8E2D5] text-[#2a2a2a]/50 cursor-not-allowed"
+                                : "bg-[#5A121D] text-[#FFFBEF] hover:bg-[#3d0b13] cursor-pointer"
+                            }`}
+                          >
+                            {soldOut ? t.outOfStock : t.addCartLabel}
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -706,7 +652,8 @@ export default function CollectionPage() {
                       </p>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* ================= PAGINATION ================= */}

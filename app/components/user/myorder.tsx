@@ -3,16 +3,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  Search,
-  Star,
-  X,
-  ImagePlus,
-  Check,
-} from "lucide-react";
+import { Search, X } from "lucide-react";
 
 import MyReviews from "./myreviews";
 import { useLang } from "../../lib/lang";
+import {
+  CANCEL_ALLOWED_STATUSES,
+  getOrderStatusLabel,
+  ORDER_STATUSES,
+} from "../../lib/order-status";
 
 interface OrderItem {
   id: string;
@@ -21,10 +20,16 @@ interface OrderItem {
   title: string;
   date: string;
   price: string;
+  totalValue: number;
+  createdAt: string;
   status: string;
   statusLabel: string;
   paymentMethod: string;
   image: string;
+  shippingService?: string | null;
+  shippingEta?: string | null;
+  shippingDistanceMeters?: number | null;
+  shippingCost?: number;
 }
 
 interface UserOrderItem {
@@ -42,6 +47,13 @@ interface UserOrder {
   status_label: string;
   payment_method: string;
   total: number;
+  shipping_cost: number;
+  shipping_service_label: string | null;
+  shipping_eta_label: string | null;
+  shipping_distance_meters: number | null;
+  shipping_weight_grams: number | null;
+  shipping_zone_label: string | null;
+  shipping_province: string | null;
   created_at: string;
   items: UserOrderItem[];
   item_count: number;
@@ -54,54 +66,49 @@ interface MyOrdersProps {
 const dict = {
   id: {
     tabAll: "Semua",
-    tabPending: "Menunggu Proses",
-    tabProcessing: "Dikemas",
+    tabPending: "Menunggu Pembayaran",
+    tabPaid: "Pembayaran Berhasil",
+    tabProcessing: "Sedang Diproses",
+    tabPacking: "Sedang Dikemas",
     tabShipped: "Dikirim",
+    tabArrived: "Sampai Tujuan",
     tabDelivered: "Selesai",
     tabCancelled: "Dibatalkan",
     tabReviews: "My Reviews",
     titleAll: "Pesanan Saya",
     descAll: "Kelola dan lacak status pesanan bunga Anda.",
-    descPending: "Pesanan yang sedang menunggu proses.",
-    descProcessing: "Pesanan yang sedang disiapkan oleh kami.",
+    descPending: "Pesanan yang menunggu pembayaran.",
+    descPaid: "Pesanan dengan pembayaran berhasil.",
+    descProcessing: "Pesanan yang sedang diproses oleh kami.",
+    descPacking: "Pesanan yang sedang dikemas oleh florist.",
     descShipped: "Pesanan yang sedang dalam perjalanan.",
+    descArrived:
+      "Pesanan sudah sampai. Konfirmasi bahwa pesanan sudah Anda terima.",
     descDelivered: "Riwayat pesanan yang telah selesai.",
     descCancelled: "Riwayat pesanan yang telah dibatalkan.",
     descReviews: "Lihat dan kelola ulasan yang pernah kamu berikan.",
     searchPlaceholder: "Cari pesanan...",
+    sortNewest: "Terbaru",
+    sortOldest: "Terlama",
+    sortTotalDesc: "Total: Tertinggi",
+    sortTotalAsc: "Total: Terendah",
     orderId: "ID Pesanan",
     deliveredBadge: "Selesai",
-    processingBadge: "Dikemas",
+    processingBadge: "Sedang Diproses",
+    packingBadge: "Sedang Dikemas",
     shippedBadge: "Dikirim",
-    pendingBadge: "Menunggu Proses",
+    paidBadge: "Pembayaran Berhasil",
+    arrivedBadge: "Sampai Tujuan",
+    pendingBadge: "Menunggu Pembayaran",
     cancelledBadge: "Dibatalkan",
     detailBtn: "Detail",
     trackBtn: "Lacak",
-    reviewBtn: "Tulis Ulasan",
-    reviewSubmitted: "Ulasan Terkirim",
     cancelBtn: "Batalkan Pesanan",
     loadingTitle: "Memuat pesanan...",
     loadingSub: "Mengambil data pesanan dari server...",
     emptyTitle: "Tidak ada pesanan",
     emptySub: "Tidak ada pesanan yang sesuai dengan pencarianmu.",
     postalOrder: "Pesanan",
-    reviewModalTitle: "Tulis Ulasan",
-    reviewModalSub:
-      "Bagikan pengalamanmu dengan produk ini.",
-    reviewRatingLabel: "Bagaimana pengalamanmu?",
-    reviewPhotoLabel: "Tambahkan Foto",
-    reviewOptional: "(opsional)",
-    reviewUploadHint: "Upload foto produk",
-    reviewLabel: "Ulasan",
-    reviewPlaceholder:
-      "Bagikan pengalamanmu dengan produk ini...",
-    reviewSubmitting: "Mengirim...",
-    reviewSubmit: "Kirim Ulasan",
-    reviewCancel: "Batal",
-    reviewRatingRequired: "Silakan pilih rating terlebih dahulu.",
-    reviewTextRequired: "Silakan tulis ulasan terlebih dahulu.",
-    reviewFailed: "Gagal mengirim ulasan.",
-    reviewTooBig: "Ukuran foto maksimal 5 MB.",
     cancelTitle: "Batalkan Pesanan?",
     cancelSub:
       "Pilih alasan pembatalan pesanan ini. Pembatalan hanya berlaku untuk pesanan dengan metode COD.",
@@ -118,57 +125,56 @@ const dict = {
     cancelSuccess: "Pesanan berhasil dibatalkan.",
     cancelFailed: "Gagal membatalkan pesanan. Silakan coba lagi.",
     ratingOf: "dari 5",
+    shippingServiceLabel: "Layanan",
+    shippingEtaLabel: "Estimasi",
+    shippingDistanceLabel: "Jarak",
+    shippingCostLabel: "Ongkir",
   },
   en: {
     tabAll: "All",
-    tabPending: "Awaiting Processing",
-    tabProcessing: "Preparing",
+    tabPending: "Awaiting Payment",
+    tabPaid: "Payment Successful",
+    tabProcessing: "Processing",
+    tabPacking: "Packing",
     tabShipped: "Shipped",
+    tabArrived: "Arrived",
     tabDelivered: "Completed",
     tabCancelled: "Cancelled",
     tabReviews: "My Reviews",
     titleAll: "My Orders",
     descAll: "Manage and track the status of your flower orders.",
-    descPending: "Orders that are awaiting processing.",
-    descProcessing: "Orders that are being prepared by us.",
+    descPending: "Orders awaiting payment.",
+    descPaid: "Orders with a successful payment.",
+    descProcessing: "Orders that are being processed by us.",
+    descPacking: "Orders that are being packed by the florist.",
     descShipped: "Orders that are on their way.",
+    descArrived:
+      "Your order has arrived. Please confirm that you have received it.",
     descDelivered: "History of completed orders.",
     descCancelled: "History of cancelled orders.",
     descReviews: "View and manage the reviews you have given.",
     searchPlaceholder: "Search orders...",
+    sortNewest: "Newest",
+    sortOldest: "Oldest",
+    sortTotalDesc: "Total: High to Low",
+    sortTotalAsc: "Total: Low to High",
     orderId: "Order ID",
-    deliveredBadge: "Delivered",
-    processingBadge: "Preparing",
+    deliveredBadge: "Completed",
+    processingBadge: "Processing",
+    packingBadge: "Packing",
     shippedBadge: "Shipped",
-    pendingBadge: "Awaiting Processing",
+    paidBadge: "Payment Successful",
+    arrivedBadge: "Arrived",
+    pendingBadge: "Awaiting Payment",
     cancelledBadge: "Cancelled",
     detailBtn: "Detail",
     trackBtn: "Track",
-    reviewBtn: "Write Review",
-    reviewSubmitted: "Review Submitted",
     cancelBtn: "Cancel Order",
     loadingTitle: "Loading orders...",
     loadingSub: "Fetching order data from the server...",
     emptyTitle: "No orders found",
     emptySub: "No orders match your search.",
     postalOrder: "Order",
-    reviewModalTitle: "Write a Review",
-    reviewModalSub:
-      "Share your experience with this product.",
-    reviewRatingLabel: "How was your experience?",
-    reviewPhotoLabel: "Add Photo",
-    reviewOptional: "(optional)",
-    reviewUploadHint: "Upload product photo",
-    reviewLabel: "Review",
-    reviewPlaceholder:
-      "Share your experience with this product...",
-    reviewSubmitting: "Submitting...",
-    reviewSubmit: "Submit Review",
-    reviewCancel: "Cancel",
-    reviewRatingRequired: "Please choose a rating first.",
-    reviewTextRequired: "Please write a review first.",
-    reviewFailed: "Failed to submit review.",
-    reviewTooBig: "Photo size must be at most 5 MB.",
     cancelTitle: "Cancel Order?",
     cancelSub:
       "Choose a reason to cancel this order. Cancellation only applies to orders with cash on delivery (COD).",
@@ -185,6 +191,10 @@ const dict = {
     cancelSuccess: "Order cancelled successfully.",
     cancelFailed: "Failed to cancel the order. Please try again.",
     ratingOf: "of 5",
+    shippingServiceLabel: "Service",
+    shippingEtaLabel: "ETA",
+    shippingDistanceLabel: "Distance",
+    shippingCostLabel: "Shipping",
   },
 };
 
@@ -203,8 +213,9 @@ export default function MyOrders({
   const { lang } = useLang();
   const t = dict[lang];
 
-  const [activeTab, setActiveTab] = useState("Semua");
+  const [activeTab, setActiveTab] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"newest" | "oldest" | "totalDesc" | "totalAsc">("newest");
 
   // =========================
   // ORDERS DATA
@@ -214,25 +225,8 @@ export default function MyOrders({
   const [ordersLoading, setOrdersLoading] = useState(true);
   const cancelledRef = useRef(false);
 
-  const statusLabel = (status: string): string => {
-    const map: Record<string, { id: string; en: string }> = {
-      pending: { id: t.tabPending, en: t.tabPending },
-      processing: {
-        id: t.tabProcessing,
-        en: t.tabProcessing,
-      },
-      shipped: { id: t.tabShipped, en: t.tabShipped },
-      delivered: {
-        id: t.tabDelivered,
-        en: t.tabDelivered,
-      },
-      cancelled: {
-        id: t.tabCancelled,
-        en: t.tabCancelled,
-      },
-    };
-    return map[status]?.[lang] ?? t.tabPending;
-  };
+  const statusLabel = (status: string): string =>
+    getOrderStatusLabel(status, lang);
 
   const loadOrders = async () => {
     try {
@@ -248,14 +242,6 @@ export default function MyOrders({
 
       if (!cancelledRef.current) {
         setOrders(json.data);
-
-        const alreadyReviewed = (json.data as UserOrder[])
-          .filter((order) => order.items?.[0]?.reviewed)
-          .map((order) => order.id);
-
-        setReviewSubmitted((current) => [
-          ...new Set([...current, ...alreadyReviewed]),
-        ]);
       }
     } catch (error) {
       if (!cancelledRef.current) {
@@ -268,6 +254,7 @@ export default function MyOrders({
 
   useEffect(() => {
     cancelledRef.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Initial order fetch.
     loadOrders();
 
     return () => {
@@ -293,6 +280,14 @@ export default function MyOrders({
     });
   };
 
+  const formatDistance = (value: number | null | undefined) => {
+    if (value == null) return "-";
+    if (value < 1000) return `${value} m`;
+    return `${new Intl.NumberFormat(lang === "id" ? "id-ID" : "en-US", {
+      maximumFractionDigits: 1,
+    }).format(value / 1000)} km`;
+  };
+
   const orderItems: OrderItem[] = orders.map((order) => ({
     id: order.id,
     orderId: order.order_code,
@@ -302,22 +297,17 @@ export default function MyOrders({
       `${t.postalOrder} ${order.order_code}`,
     date: formatDate(order.created_at),
     price: formatIDR(order.total),
+    totalValue: Number(order.total ?? 0),
+    createdAt: order.created_at ?? "",
     status: order.status,
     statusLabel: statusLabel(order.status),
     paymentMethod: order.payment_method || "",
     image: order.items[0]?.image_url || "",
+    shippingService: order.shipping_service_label,
+    shippingEta: order.shipping_eta_label,
+    shippingDistanceMeters: order.shipping_distance_meters,
+    shippingCost: order.shipping_cost,
   }));
-
-  // =========================
-  // REVIEW STATE
-  // =========================
-
-  const [reviewOrder, setReviewOrder] = useState<OrderItem | null>(null);
-  const [rating, setRating] = useState(0);
-  const [reviewText, setReviewText] = useState("");
-  const [reviewPhoto, setReviewPhoto] = useState<string | null>(null);
-  const [reviewSubmitted, setReviewSubmitted] = useState<string[]>([]);
-  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
   // =========================
   // CANCEL STATE
@@ -399,71 +389,85 @@ export default function MyOrders({
   // FILTER ORDERS
   // =========================
 
-  const tabs = [
-    t.tabAll,
-    t.tabPending,
-    t.tabProcessing,
-    t.tabShipped,
-    t.tabDelivered,
-    t.tabCancelled,
-    t.tabReviews,
-  ];
+  const tabs = ["all", ...ORDER_STATUSES, "reviews"] as const;
 
-  const filteredOrders = orderItems.filter((order) => {
-    const keyword = searchQuery.toLowerCase().trim();
+  const getTabLabel = (key: string): string => {
+    const map: Record<string, string> = {
+      all: t.tabAll,
+      pending: t.tabPending,
+      paid: t.tabPaid,
+      processing: t.tabProcessing,
+      packing: t.tabPacking,
+      shipped: t.tabShipped,
+      arrived: t.tabArrived,
+      delivered: t.tabDelivered,
+      cancelled: t.tabCancelled,
+      reviews: t.tabReviews,
+    };
 
-    const matchesSearch =
-      order.title.toLowerCase().includes(keyword) ||
-      order.orderId.toLowerCase().includes(keyword) ||
-      order.date.toLowerCase().includes(keyword) ||
-      order.price.toLowerCase().includes(keyword) ||
-      order.statusLabel.toLowerCase().includes(keyword);
+    return map[key] ?? key;
+  };
 
-    if (activeTab === "Semua" || activeTab === t.tabAll) {
-      return matchesSearch;
-    }
+  const filteredOrders = orderItems
+    .filter((order) => {
+      const keyword = searchQuery.toLowerCase().trim();
 
-    if (activeTab === t.tabReviews) {
-      return matchesSearch;
-    }
+      const matchesSearch =
+        order.title.toLowerCase().includes(keyword) ||
+        order.orderId.toLowerCase().includes(keyword) ||
+        order.date.toLowerCase().includes(keyword) ||
+        order.price.toLowerCase().includes(keyword) ||
+        order.statusLabel.toLowerCase().includes(keyword);
 
-    return order.statusLabel === activeTab && matchesSearch;
-  });
+      if (activeTab === "all" || activeTab === "reviews") {
+        return matchesSearch;
+      }
+
+      return order.status === activeTab && matchesSearch;
+    })
+    .sort((a, b) => {
+      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+
+      switch (sortBy) {
+        case "oldest":
+          return dateA - dateB;
+        case "totalDesc":
+          return b.totalValue - a.totalValue;
+        case "totalAsc":
+          return a.totalValue - b.totalValue;
+        case "newest":
+        default:
+          return dateB - dateA;
+      }
+    });
 
   // =========================
   // PAGE TITLE
   // =========================
 
   const getPageTitle = () => {
-    if (activeTab === t.tabReviews) return t.tabReviews;
-    if (
-      activeTab === "Semua" ||
-      activeTab === t.tabAll
-    )
-      return t.titleAll;
-    return activeTab;
+    if (activeTab === "reviews") return t.tabReviews;
+    if (activeTab === "all") return t.titleAll;
+    return statusLabel(activeTab);
   };
 
   const getPageDescription = () => {
     const desc: Record<string, string> = {
       pending: t.descPending,
+      paid: t.descPaid,
       processing: t.descProcessing,
+      packing: t.descPacking,
       shipped: t.descShipped,
+      arrived: t.descArrived,
       delivered: t.descDelivered,
       cancelled: t.descCancelled,
     };
 
-    if (activeTab === t.tabReviews) return t.descReviews;
-    if (
-      activeTab === "Semua" ||
-      activeTab === t.tabAll
-    )
-      return t.descAll;
+    if (activeTab === "reviews") return t.descReviews;
+    if (activeTab === "all") return t.descAll;
 
-    const key = Object.keys(desc).find(
-      (k) => statusLabel(k) === activeTab
-    );
-    return key ? desc[key] : "";
+    return desc[activeTab] ?? "";
   };
 
   // =========================
@@ -474,119 +478,6 @@ export default function MyOrders({
     router.push(`/?tab=detail&product=${order.productId}`);
   };
 
-  // =========================
-  // OPEN REVIEW
-  // =========================
-
-  const handleOpenReview = (order: OrderItem) => {
-    setReviewOrder(order);
-    setRating(0);
-    setReviewText("");
-    setReviewPhoto(null);
-  };
-
-  const handleCloseReview = () => {
-    if (isSubmittingReview) return;
-    setReviewOrder(null);
-    setRating(0);
-    setReviewText("");
-    setReviewPhoto(null);
-  };
-
-  // =========================
-  // UPLOAD PHOTO
-  // =========================
-
-  const handlePhotoUpload = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      alert(t.reviewTooBig);
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setReviewPhoto(reader.result as string);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  // =========================
-  // SUBMIT REVIEW
-  // =========================
-
-  const handleSubmitReview = async () => {
-    if (!reviewOrder) return;
-
-    if (rating === 0) {
-      alert(t.reviewRatingRequired);
-      return;
-    }
-
-    if (!reviewText.trim()) {
-      alert(t.reviewTextRequired);
-      return;
-    }
-
-    setIsSubmittingReview(true);
-
-    try {
-      const formData = new FormData();
-      formData.append("order_code", reviewOrder.orderId);
-      formData.append("product_id", reviewOrder.productId);
-      formData.append("rating", String(rating));
-      formData.append("comment", reviewText.trim());
-
-      if (reviewPhoto) {
-        const blob = await (await fetch(reviewPhoto)).blob();
-        const ext =
-          blob.type === "image/png"
-            ? ".png"
-            : blob.type === "image/webp"
-              ? ".webp"
-              : ".jpg";
-        formData.append(
-          "photo",
-          new File([blob], `review-${Date.now()}${ext}`, {
-            type: blob.type,
-          })
-        );
-      }
-
-      const response = await fetch("/api/reviews", {
-        method: "POST",
-        body: formData,
-      });
-
-      const result = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        alert(result?.message ?? t.reviewFailed);
-        setIsSubmittingReview(false);
-        return;
-      }
-
-      setReviewSubmitted((current) => [
-        ...current,
-        reviewOrder.id,
-      ]);
-
-      alert(result?.message ?? t.cancelSuccess);
-    } catch (error) {
-      console.error("REVIEW_SUBMIT_ERROR", error);
-      alert(t.reviewFailed);
-    }
-
-    setIsSubmittingReview(false);
-    setReviewOrder(null);
-    setRating(0);
-    setReviewText("");
-    setReviewPhoto(null);
-  };
 
   const showBadge = (order: OrderItem) => {
     switch (order.status) {
@@ -596,16 +487,34 @@ export default function MyOrders({
             {t.deliveredBadge}
           </span>
         );
-      case "processing":
+      case "arrived":
         return (
-          <span className="bg-[#E4C89A]/60 text-[#694713] text-[10px] tracking-wider px-3 py-0.5 rounded-full font-medium inline-block">
-            {t.processingBadge}
+          <span className="bg-violet-100 text-violet-800 text-[10px] tracking-wider px-3 py-0.5 rounded-full font-medium inline-block">
+            {t.arrivedBadge}
           </span>
         );
       case "shipped":
         return (
           <span className="bg-[#D8B4B4]/60 text-[#5A121D] text-[10px] tracking-wider px-3 py-0.5 rounded-full font-medium inline-block">
             {t.shippedBadge}
+          </span>
+        );
+      case "packing":
+        return (
+          <span className="bg-[#E4C89A]/60 text-[#694713] text-[10px] tracking-wider px-3 py-0.5 rounded-full font-medium inline-block">
+            {t.packingBadge}
+          </span>
+        );
+      case "processing":
+        return (
+          <span className="bg-[#E4C89A]/60 text-[#694713] text-[10px] tracking-wider px-3 py-0.5 rounded-full font-medium inline-block">
+            {t.processingBadge}
+          </span>
+        );
+      case "paid":
+        return (
+          <span className="bg-sky-100 text-sky-800 text-[10px] tracking-wider px-3 py-0.5 rounded-full font-medium inline-block">
+            {t.paidBadge}
           </span>
         );
       case "pending":
@@ -627,7 +536,7 @@ export default function MyOrders({
 
   const canCancel = (order: OrderItem) =>
     order.paymentMethod === "cod" &&
-    (order.status === "pending" || order.status === "processing");
+    CANCEL_ALLOWED_STATUSES.includes(order.status);
 
   return (
     <>
@@ -660,18 +569,36 @@ export default function MyOrders({
               </AnimatePresence>
             </div>
 
-            <div className="relative w-full lg:w-[280px] flex-shrink-0">
-              <Search
-                size={15}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A7D76]"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#E8E2D5] bg-[#F5EFE0]/50 font-poppins text-xs text-[#6B625E] outline-none placeholder:text-[#9A8E87] focus:border-[#D8B4B4] focus:bg-[#FFFBEF] transition"
-              />
+            <div className="flex w-full lg:w-auto flex-shrink-0 gap-2">
+              <div className="relative flex-1 lg:w-[280px]">
+                <Search
+                  size={15}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A7D76]"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.searchPlaceholder}
+                  className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#E8E2D5] bg-[#F5EFE0]/50 font-poppins text-xs text-[#6B625E] outline-none placeholder:text-[#9A8E87] focus:border-[#D8B4B4] focus:bg-[#FFFBEF] transition"
+                />
+              </div>
+
+              {activeTab !== "reviews" && (
+                <select
+                  value={sortBy}
+                  onChange={(e) =>
+                    setSortBy(e.target.value as "newest" | "oldest" | "totalDesc" | "totalAsc")
+                  }
+                  className="h-10 px-3 rounded-xl border border-[#E8E2D5] bg-[#F5EFE0]/50 font-poppins text-xs text-[#6B625E] outline-none focus:border-[#D8B4B4] focus:bg-[#FFFBEF] transition cursor-pointer"
+                  aria-label={lang === "id" ? "Urutkan pesanan" : "Sort orders"}
+                >
+                  <option value="newest">{t.sortNewest}</option>
+                  <option value="oldest">{t.sortOldest}</option>
+                  <option value="totalDesc">{t.sortTotalDesc}</option>
+                  <option value="totalAsc">{t.sortTotalAsc}</option>
+                </select>
+              )}
             </div>
           </div>
 
@@ -702,7 +629,7 @@ export default function MyOrders({
                       }
                     `}
                   >
-                    {tab}
+                    {getTabLabel(tab)}
                     {isActive && (
                       <motion.div
                         layoutId="activeOrderTab"
@@ -721,7 +648,7 @@ export default function MyOrders({
 
         {/* ================= MY REVIEWS ================= */}
 
-        {activeTab === t.tabReviews ? (
+        {activeTab === "reviews" ? (
           <motion.div
             key="reviews"
             initial={{ opacity: 0, y: 15 }}
@@ -786,6 +713,44 @@ export default function MyOrders({
                             {order.price}
                           </span>
                         </p>
+                        {(order.shippingService ||
+                          order.shippingEta ||
+                          order.shippingDistanceMeters != null) && (
+                          <p className="font-poppins text-[11px] text-[#6B625E] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            {order.shippingService && (
+                              <span>
+                                {t.shippingServiceLabel}:{" "}
+                                <span className="font-medium text-[#5A121D]">
+                                  {order.shippingService}
+                                </span>
+                              </span>
+                            )}
+                            {order.shippingEta && (
+                              <span>
+                                • {t.shippingEtaLabel}:{" "}
+                                <span className="font-medium text-[#5A121D]">
+                                  {order.shippingEta}
+                                </span>
+                              </span>
+                            )}
+                            {order.shippingDistanceMeters != null && (
+                              <span>
+                                • {t.shippingDistanceLabel}:{" "}
+                                <span className="font-medium text-[#5A121D]">
+                                  {formatDistance(order.shippingDistanceMeters)}
+                                </span>
+                              </span>
+                            )}
+                            {order.shippingCost != null && (
+                              <span>
+                                • {t.shippingCostLabel}:{" "}
+                                <span className="font-medium text-[#5A121D]">
+                                  {formatIDR(order.shippingCost)}
+                                </span>
+                              </span>
+                            )}
+                          </p>
+                        )}
                         <div className="pt-1">{showBadge(order)}</div>
                       </div>
                     </div>
@@ -860,50 +825,6 @@ export default function MyOrders({
                           {t.cancelBtn}
                         </motion.button>
                       )}
-
-                      {/* REVIEW */}
-                      {order.status === "delivered" &&
-                        order.productId && (
-                          <>
-                            {reviewSubmitted.includes(order.id) ? (
-                              <div className="
-                                flex
-                                items-center
-                                gap-1.5
-                                px-4
-                                py-2
-                                rounded-xl
-                                bg-[#B4D8C2]/40
-                                text-[#1F5434]
-                                text-[11px]
-                                font-medium
-                              ">
-                                <Check size={14} />
-                                {t.reviewSubmitted}
-                              </div>
-                            ) : (
-                              <motion.button
-                                whileHover={{ scale: 1.02 }}
-                                whileTap={{ scale: 0.98 }}
-                                onClick={() => handleOpenReview(order)}
-                                className="
-                                  px-5
-                                  py-2
-                                  rounded-xl
-                                  bg-[#D8B4B4]
-                                  text-[#5A121D]
-                                  text-[12px]
-                                  font-medium
-                                  hover:bg-[#CDA6A6]
-                                  transition
-                                  cursor-pointer
-                                "
-                              >
-                                {t.reviewBtn}
-                              </motion.button>
-                            )}
-                          </>
-                        )}
                     </div>
                   </motion.div>
                 ))
@@ -932,218 +853,6 @@ export default function MyOrders({
           </div>
         )}
       </motion.main>
-
-      {/* ================================================= */}
-      {/* REVIEW MODAL                                      */}
-      {/* ================================================= */}
-
-      <AnimatePresence>
-        {reviewOrder && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="
-              fixed
-              inset-0
-              z-50
-              bg-[#5A121D]/30
-              backdrop-blur-[3px]
-              flex
-              items-center
-              justify-center
-              p-4
-            "
-            onClick={handleCloseReview}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 15 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 15 }}
-              transition={{ duration: 0.25 }}
-              onClick={(e) => e.stopPropagation()}
-              className="
-                w-full
-                max-w-[520px]
-                max-h-[90vh]
-                overflow-y-auto
-                bg-[#FFFBEF]
-                rounded-2xl
-                border
-                border-[#E8E2D5]
-                shadow-xl
-                p-6
-                sm:p-7
-              "
-            >
-              <div className="flex items-start justify-between mb-6">
-                <div>
-                  <h3 className="font-cormorant-garamond text-3xl text-[#5A121D]">
-                    {t.reviewModalTitle}
-                  </h3>
-                  <p className="font-poppins text-xs text-[#7A635A] mt-1">
-                    {t.reviewModalSub}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCloseReview}
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-[#7A635A] hover:bg-[#F5EFE0] hover:text-[#5A121D] transition cursor-pointer"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="
-                flex
-                items-center
-                gap-4
-                p-3
-                rounded-xl
-                bg-[#F5EFE0]/70
-                border
-                border-[#E8E2D5]
-                mb-6
-              ">
-                <div className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0">
-                  <img
-                    src={reviewOrder.image}
-                    alt={reviewOrder.title}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div>
-                  <h4 className="font-cormorant-garamond text-xl text-[#5A121D]">
-                    {reviewOrder.title}
-                  </h4>
-                  <p className="font-poppins text-[10px] text-[#7A635A]">
-                    {reviewOrder.orderId}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mb-6">
-                <p className="font-poppins text-xs font-medium text-[#5A121D] mb-3">
-                  {t.reviewRatingLabel}
-                </p>
-                <div className="flex items-center gap-2">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setRating(star)}
-                      aria-label={`Rating ${star} ${t.ratingOf}`}
-                      className="cursor-pointer transition hover:scale-110"
-                    >
-                      <Star
-                        size={28}
-                        strokeWidth={1.5}
-                        className={
-                          star <= rating
-                            ? "fill-[#C28B58] text-[#C28B58]"
-                            : "text-[#C8B8A8]"
-                        }
-                      />
-                    </button>
-                  ))}
-                  {rating > 0 && (
-                    <span className="font-poppins text-xs text-[#7A635A] ml-2">
-                      {rating}/5
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="mb-6">
-                <p className="font-poppins text-xs font-medium text-[#5A121D] mb-3">
-                  {t.reviewPhotoLabel}
-                  <span className="font-normal text-[#9A8E87]">
-                    {" "}
-                    {t.reviewOptional}
-                  </span>
-                </p>
-                {reviewPhoto ? (
-                  <div className="relative w-28 h-28">
-                    <img
-                      src={reviewPhoto}
-                      alt="Preview foto ulasan"
-                      className="w-full h-full object-cover rounded-xl border border-[#E8E2D5]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setReviewPhoto(null)}
-                      className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-[#5A121D] text-[#FFFBEF] flex items-center justify-center cursor-pointer shadow-sm"
-                    >
-                      <X size={13} />
-                    </button>
-                  </div>
-                ) : (
-                  <label className="w-full h-28 rounded-xl border border-dashed border-[#D8B4B4] bg-[#F5EFE0]/40 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-[#F5EFE0] transition">
-                    <ImagePlus size={22} className="text-[#8A6F68]" />
-                    <span className="font-poppins text-[11px] text-[#7A635A]">
-                      {t.reviewUploadHint}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handlePhotoUpload}
-                      className="hidden"
-                    />
-                  </label>
-                )}
-              </div>
-
-              <div className="mb-6">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="font-poppins text-xs font-medium text-[#5A121D]">
-                    {t.reviewLabel}
-                  </p>
-                  <span className="font-poppins text-[10px] text-[#9A8E87]">
-                    {reviewText.length}/500
-                  </span>
-                </div>
-                <textarea
-                  value={reviewText}
-                  onChange={(e) => {
-                    if (e.target.value.length <= 500) {
-                      setReviewText(e.target.value);
-                    }
-                  }}
-                  placeholder={t.reviewPlaceholder}
-                  rows={5}
-                  className="w-full resize-none rounded-xl border border-[#E8E2D5] bg-[#F5EFE0]/40 px-4 py-3 font-poppins text-xs text-[#5A121D] placeholder:text-[#9A8E87] outline-none focus:border-[#D8B4B4] focus:bg-[#FFFBEF] transition"
-                />
-              </div>
-
-              <div className="flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={handleCloseReview}
-                  disabled={isSubmittingReview}
-                  className="px-5 py-2.5 rounded-xl border border-[#D8B4B4] text-[#5A121D] text-xs hover:bg-[#F5EFE0] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {t.reviewCancel}
-                </button>
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={handleSubmitReview}
-                  disabled={
-                    isSubmittingReview ||
-                    rating === 0 ||
-                    !reviewText.trim()
-                  }
-                  className="px-6 py-2.5 rounded-xl bg-[#5A121D] text-[#FFFBEF] text-xs font-medium hover:bg-[#3d0b13] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  {isSubmittingReview
-                    ? t.reviewSubmitting
-                    : t.reviewSubmit}
-                </motion.button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* ================================================= */}
       {/* CANCEL ORDER MODAL                                */}

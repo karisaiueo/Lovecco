@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
+import type { PoolConnection } from "mysql2/promise";
 import { pool } from "../../lib/db";
 import { getSessionUserId } from "../../lib/session";
 import { createAdminNotifications } from "../../lib/admin-notifications";
+import { CheckoutError, isShippingMethod, quoteCheckout } from "../../lib/checkout";
+import { isValidCoordinate } from "../../lib/shipping";
 
 interface CheckoutItem {
   cartId?: string;
@@ -22,9 +25,21 @@ interface DeliveryInfo {
   address?: string;
   city?: string;
   postalCode?: string;
+  notes?: string;
 }
 
-const SHIPPING_COST = 25000;
+interface QuoteDestinationPayload {
+  lat?: number;
+  lng?: number;
+  query?: string;
+  address?: string;
+  city?: string;
+  postalCode?: string;
+  province?: string;
+  district?: string;
+  subdistrict?: string;
+}
+
 const VALID_PAYMENT_METHODS = ["qris", "cod"];
 
 function generateOrderCode(date: Date) {
@@ -45,12 +60,34 @@ function toStr(value: unknown): string {
   return value == null ? "" : String(value).trim();
 }
 
+function toMysqlDateTime(value: string | null): string | null {
+  if (!value) return null;
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+
+  const pad = (part: number) => String(part).padStart(2, "0");
+
+  return [
+    `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(
+      date.getUTCDate()
+    )}`,
+    `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(
+      date.getUTCSeconds()
+    )}`,
+  ].join(" ");
+}
+
 // POST /api/orders
 // Membuat pesanan baru dari data checkout. Guest tetap bisa membuat
 // pesanan (user_id nullable), tapi pesanan dari user yang login
 // akan dihubungkan ke akunnya.
+//
+// Seluruh harga, ongkir, biaya admin, pajak, dan diskon dihitung
+// ulang di server lewat quoteCheckout(). Nominal dari frontend tidak
+// dipakai untuk menentukan total pembayaran.
 export async function POST(request: Request) {
-  let connection;
+  let connection: PoolConnection | undefined;
 
   try {
     const body = await request.json();
@@ -58,14 +95,56 @@ export async function POST(request: Request) {
     const delivery: DeliveryInfo = body.delivery ?? {};
     const items: CheckoutItem[] = Array.isArray(body.items) ? body.items : [];
     const paymentMethod = toStr(body.paymentMethod).toLowerCase();
+    const shippingMethod = toStr(body.shippingMethod).toLowerCase() || "reguler";
+    const voucherCode = toStr(body.voucherCode);
 
     const fullName = toStr(delivery.fullName);
     const phone = toStr(delivery.phone);
     const address = toStr(delivery.address);
     const city = toStr(delivery.city);
     const postalCode = toStr(delivery.postalCode);
+    const deliveryNotes = toStr(delivery.notes);
 
-    if (!fullName || !phone || !address || !city || !postalCode) {
+    // RajaOngkir memakai field alamat teks dari checkout, bukan hasil OSRM.
+    // Koordinat tetap diteruskan bila valid untuk keperluan arsip/peta.
+    const rawDestination =
+      body.destination && typeof body.destination === "object"
+        ? (body.destination as Record<string, unknown>)
+        : {};
+    const destinationLat = Number(rawDestination.lat ?? rawDestination.latitude);
+    const destinationLng = Number(rawDestination.lng ?? rawDestination.longitude);
+    const hasValidCoordinate = isValidCoordinate(destinationLat, destinationLng);
+    const destinationAddress = toStr(rawDestination.address) || address;
+    const destinationCity = toStr(rawDestination.city) || city;
+    const destinationPostalCode =
+      toStr(rawDestination.postalCode ?? rawDestination.postal_code) || postalCode;
+    const destinationQuery = toStr(rawDestination.query);
+
+    const destination: QuoteDestinationPayload | null =
+      hasValidCoordinate ||
+      destinationQuery ||
+      destinationAddress ||
+      destinationCity ||
+      destinationPostalCode
+        ? {
+            ...(hasValidCoordinate
+              ? { lat: destinationLat, lng: destinationLng }
+              : {}),
+            query: destinationQuery,
+            address: destinationAddress,
+            city: destinationCity,
+            postalCode: destinationPostalCode,
+            province: toStr(
+              rawDestination.province ?? rawDestination.province_name
+            ),
+            district: toStr(rawDestination.district ?? rawDestination.district_name),
+            subdistrict: toStr(
+              rawDestination.subdistrict ?? rawDestination.subdistrict_name
+            ),
+          }
+        : null;
+
+    if (!fullName || !phone || !address) {
       return NextResponse.json(
         { message: "Data pengiriman belum lengkap." },
         { status: 400 }
@@ -79,6 +158,23 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!isShippingMethod(shippingMethod)) {
+      return NextResponse.json(
+        { message: "Metode pengiriman tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    if (!destination) {
+      return NextResponse.json(
+        {
+          message:
+            "Alamat tujuan belum lengkap agar ongkir dapat dihitung.",
+        },
+        { status: 400 }
+      );
+    }
+
     if (items.length === 0) {
       return NextResponse.json(
         { message: "Tidak ada item untuk dipesan." },
@@ -87,7 +183,7 @@ export async function POST(request: Request) {
     }
 
     for (const item of items) {
-      if (!toStr(item.name) || toNumber(item.price) <= 0 || toNumber(item.quantity) <= 0) {
+      if (!toStr(item.id) || toNumber(item.quantity) <= 0) {
         return NextResponse.json(
           { message: "Ada item pesanan yang tidak valid." },
           { status: 400 }
@@ -96,70 +192,95 @@ export async function POST(request: Request) {
     }
 
     const sessionUserId = await getSessionUserId();
-    let userId: string | null = sessionUserId;
-
-    // Kalau item membawa product id, pastikan produk masih ada & active.
-    const productIds = items
-      .map((item) => toStr(item.id))
-      .filter((id): id is string => id.length > 0);
-
-    const validProductIds = new Set<string>();
-
-    if (productIds.length > 0) {
-      const placeholders = productIds.map(() => "?").join(", ");
-      const [rows] = await pool.query(
-        `SELECT id FROM products WHERE id IN (${placeholders}) AND is_active = 1`,
-        productIds
-      );
-
-      (rows as any[]).forEach((row) => validProductIds.add(row.id));
-    }
+    const userId: string | null = sessionUserId;
 
     connection = await pool.getConnection();
     await connection.beginTransaction();
 
     // ==============================
-    // VALIDASI STOK SEBELUM TRANSACTION
+    // HITUNG ULANG SEMUA HARGA DI SERVER
     // ==============================
+    let quote;
 
-    const stockChecks: Array<{ id: string; name: string; stock: number }> = [];
-
-    if (productIds.length > 0) {
-      const placeholders = productIds.map(() => "?").join(", ");
-      const [stockRows] = await connection.query(
-        `SELECT id, name, stock FROM products WHERE id IN (${placeholders})`,
-        productIds
+    try {
+      quote = await quoteCheckout(
+        { items, shippingMethod, voucherCode, destination },
+        connection
       );
-
-      (stockRows as any[]).forEach((row) => {
-        stockChecks.push({
-          id: row.id,
-          name: row.name,
-          stock: Number(row.stock ?? 0),
-        });
-      });
-
-      const shortage = items.find((item) => {
-        const pid = toStr(item.id);
-        if (!pid) return false;
-
-        const row = stockChecks.find((s) => s.id === pid);
-        if (!row) return true;
-
-        return Math.floor(toNumber(item.quantity)) > row.stock;
-      });
-
-      if (shortage) {
+    } catch (error) {
+      if (error instanceof CheckoutError) {
         await connection.rollback();
         connection.release();
         connection = undefined;
 
-        const row = stockChecks.find((s) => s.id === toStr(shortage.id));
+        return NextResponse.json(
+          { message: error.message },
+          { status: error.status }
+        );
+      }
+
+      throw error;
+    }
+
+    // Voucher yang diminta tapi tidak valid tidak boleh dipakai.
+    if (quote.voucher.requested && !quote.voucher.valid) {
+      await connection.rollback();
+      connection.release();
+      connection = undefined;
+
+      return NextResponse.json(
+        { message: quote.voucher.message || "Voucher tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    if (!quote.summary.shippingAvailable) {
+      await connection.rollback();
+      connection.release();
+      connection = undefined;
+
+      return NextResponse.json(
+        {
+          message:
+            quote.summary.shippingMessage ||
+            "Ongkir belum dapat dihitung. Pilih lokasi tujuan pada peta.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // ==============================
+    // VALIDASI STOK
+    // (sudah dicek di quoteCheckout, diulang untuk keamanan)
+    // ==============================
+    const quantityByProduct = new Map<string, number>();
+    quote.lines.forEach((line) => {
+      quantityByProduct.set(
+        line.productId,
+        (quantityByProduct.get(line.productId) ?? 0) + line.quantity
+      );
+    });
+
+    for (const [productId, totalQty] of quantityByProduct.entries()) {
+      const [stockRows] = await connection.execute(
+        `SELECT name, stock FROM products WHERE id = ? LIMIT 1`,
+        [productId]
+      );
+      const stockRow = (stockRows as any[])[0];
+
+      if (
+        !stockRow ||
+        toNumber(stockRow.stock) <= 0 ||
+        totalQty > toNumber(stockRow.stock)
+      ) {
+        await connection.rollback();
+        connection.release();
+        connection = undefined;
 
         return NextResponse.json(
           {
-            message: `Stok "${shortage.name}" tidak mencukupi${
-              row ? ` (sisa ${row.stock} pcs)` : ""
+            message: `Stok "${stockRow?.name ?? productId}" tidak mencukupi${
+              stockRow ? ` (sisa ${toNumber(stockRow.stock)} pcs)` : ""
             }. Kurangi jumlah pesanan atau hubungi admin.`,
           },
           { status: 400 }
@@ -183,16 +304,19 @@ export async function POST(request: Request) {
 
     const orderId = randomUUID();
     const now = new Date();
-
-    let subtotal = 0;
-    let cardTotal = 0;
+    const summary = quote.summary;
 
     await connection.execute(
       `INSERT INTO orders (
         id, order_code, user_id, full_name, phone, address, city, postal_code,
-        subtotal, card_total, shipping_cost, discount, total,
+        latitude, longitude,
+        subtotal, card_total, wrapping_total, shipping_cost, admin_fee, tax,
+        shipping_method, shipping_service_label, shipping_distance_meters,
+        shipping_duration_seconds, shipping_eta_label, shipping_eta_date,
+        shipping_zone_label, shipping_province, shipping_weight_grams,
+        discount, discount_id, voucher_code, total,
         notes, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderId,
         orderCode,
@@ -202,44 +326,62 @@ export async function POST(request: Request) {
         address,
         city,
         postalCode,
-        0,
-        0,
-        SHIPPING_COST,
-        0,
-        0,
-        null,
+        destination.lat ?? null,
+        destination.lng ?? null,
+        summary.subtotal,
+        summary.cardTotal,
+        summary.wrappingTotal,
+        summary.shippingCost,
+        summary.adminFee,
+        summary.tax,
+        summary.shippingMethod,
+        summary.shippingLabel,
+        summary.shippingDistanceMeters,
+        summary.shippingDurationSeconds,
+        summary.shippingEtaLabel,
+        toMysqlDateTime(summary.shippingEtaDate),
+        summary.shippingZoneLabel,
+        summary.shippingProvince,
+        summary.shippingWeightGrams,
+        summary.discount,
+        summary.discountId,
+        summary.voucherCode,
+        summary.total,
+        deliveryNotes || null,
         "pending",
         now,
         now,
       ]
     );
 
-    for (const item of items) {
-      const name = toStr(item.name);
-      const unitPrice = toNumber(item.price);
-      const quantity = Math.floor(toNumber(item.quantity));
-      const addOnPrice = toNumber(item.addOnPrice);
-      const rawReadyForm = item.readyForm ?? {};
-      const readyForm = rawReadyForm as Record<string, unknown>;
-
-      const itemSubtotal = unitPrice * quantity;
-      subtotal += itemSubtotal;
-      cardTotal += addOnPrice;
+    for (let index = 0; index < quote.lines.length; index += 1) {
+      const line = quote.lines[index];
+      const item = items[index] ?? {};
+      const rawReadyForm =
+        item.readyForm && typeof item.readyForm === "object"
+          ? (item.readyForm as Record<string, unknown>)
+          : {};
 
       const itemId = randomUUID();
-      const productId = validProductIds.has(toStr(item.id))
-        ? toStr(item.id)
-        : null;
 
       await connection.execute(
         `INSERT INTO order_items (
           id, order_id, product_id, product_name, quantity, unit_price, subtotal, created_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [itemId, orderId, productId, name, quantity, unitPrice, itemSubtotal, now]
+        [
+          itemId,
+          orderId,
+          line.productId,
+          line.name,
+          line.quantity,
+          line.unitPrice,
+          line.itemSubtotal,
+          now,
+        ]
       );
 
-      const cardEnabled = readyForm.card === "Gunakan Card" ? 1 : 0;
-      const wrappingText = toStr(readyForm.wrapping).toLowerCase();
+      const cardEnabled = line.cardEnabled ? 1 : 0;
+      const wrappingText = toStr(rawReadyForm.wrapping).toLowerCase();
       const wrapping = wrappingText.includes("tanpa") ? 0 : 1;
 
       await connection.execute(
@@ -251,28 +393,39 @@ export async function POST(request: Request) {
         [
           randomUUID(),
           itemId,
-          toStr(readyForm.size) || null,
-          readyForm.quantity ? Math.floor(toNumber(readyForm.quantity)) : quantity,
+          line.sizeName,
+          rawReadyForm.quantity
+            ? Math.floor(toNumber(rawReadyForm.quantity))
+            : line.quantity,
           0,
-          toStr(readyForm.flower) || null,
-          toStr(readyForm.color) || null,
+          toStr(rawReadyForm.flower) || null,
+          toStr(rawReadyForm.color) || null,
           0,
           cardEnabled,
           toStr(item.cardMessage) || null,
-          addOnPrice,
+          line.cardPrice,
           wrapping,
           toStr(item.notes) || null,
           now,
         ]
       );
+
+      // Kurangi stok produk yang dipesan.
+      await connection.execute(
+        `UPDATE products SET stock = GREATEST(stock - ?, 0) WHERE id = ?`,
+        [line.quantity, line.productId]
+      );
+
+      // Kurangi stok per size bila item memuat nama size (mis. Standard/Deluxe/Premium).
+      if (line.sizeName) {
+        await connection.execute(
+          `UPDATE product_sizes
+           SET stock = GREATEST(stock - ?, 0), updated_at = NOW()
+           WHERE product_id = ? AND name = ?`,
+          [line.quantity, line.productId, line.sizeName]
+        );
+      }
     }
-
-    const total = subtotal + cardTotal + SHIPPING_COST;
-
-    await connection.execute(
-      `UPDATE orders SET subtotal = ?, card_total = ?, total = ? WHERE id = ?`,
-      [subtotal, cardTotal, total, orderId]
-    );
 
     await connection.execute(
       `INSERT INTO payments (
@@ -283,7 +436,7 @@ export async function POST(request: Request) {
         orderId,
         paymentMethod,
         "pending",
-        total,
+        summary.total,
         null,
         null,
         now,
@@ -303,39 +456,16 @@ export async function POST(request: Request) {
       ]
     );
 
-    // Kurangi stok produk yang dipesan.
-    for (const item of items) {
-      const pid = toStr(item.id);
-
-      if (!validProductIds.has(pid)) continue;
-
-      await connection.execute(
-        `UPDATE products SET stock = GREATEST(stock - ?, 0) WHERE id = ?`,
-        [Math.floor(toNumber(item.quantity)), pid]
-      );
-
-      // Kurangi stok per size bila item memuat nama size (mis. Standard/Deluxe/Premium).
-      const sizeName = toStr((item.readyForm as Record<string, unknown>)?.size);
-      if (sizeName) {
-        await connection.execute(
-          `UPDATE product_sizes
-           SET stock = GREATEST(stock - ?, 0), updated_at = NOW()
-           WHERE product_id = ? AND name = ?`,
-          [Math.floor(toNumber(item.quantity)), pid, sizeName]
-        );
-      }
-    }
-
     await connection.commit();
 
     // Notifikasi untuk admin: ada pesanan baru.
     await createAdminNotifications(
       "order",
       "Pesanan Baru Masuk",
-      `${fullName} membuat pesanan ${orderCode} (${items.length} item).`,
+      `${fullName} membuat pesanan ${orderCode} (${quote.lines.length} item).`,
       orderId,
       "New Order Received",
-      `${fullName} placed order ${orderCode} (${items.length} item(s)).`
+      `${fullName} placed order ${orderCode} (${quote.lines.length} item(s)).`
     );
 
     // Notifikasi untuk pembeli (bila login): pesanan berhasil dibuat.
@@ -349,8 +479,8 @@ export async function POST(request: Request) {
             userId,
             "Pesanan Dibuat",
             "Order Created",
-            `Pesanan ${orderCode} berhasil dibuat (${items.length} item). Status: Menunggu diproses.`,
-            `Your order ${orderCode} has been placed (${items.length} item(s)). Status: Awaiting processing.`,
+            `Pesanan ${orderCode} berhasil dibuat (${quote.lines.length} item). Status: Menunggu diproses.`,
+            `Your order ${orderCode} has been placed (${quote.lines.length} item(s)). Status: Awaiting processing.`,
             orderId,
             now,
           ]
@@ -363,7 +493,15 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         message: "Pesanan berhasil dibuat.",
-        data: { id: orderId, order_code: orderCode, status: "pending" },
+        data: {
+          id: orderId,
+          order_code: orderCode,
+          status: "pending",
+          subtotal: summary.subtotal,
+          shipping_cost: summary.shippingCost,
+          discount: summary.discount,
+          total: summary.total,
+        },
       },
       { status: 201 }
     );
